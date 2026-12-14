@@ -4,7 +4,7 @@ from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Response
-from pydantic import Field, StrictBool, field_validator
+from pydantic import Field, field_validator
 from sqlalchemy import and_, delete, func, select
 from sqlalchemy.orm import Session
 
@@ -56,7 +56,6 @@ class EntradaReceita(Entrada):
     custo_embalagem: Valor = "0"
     custo_gas_energia: Valor = "0"
     custo_mao_de_obra: Valor = "0"
-    publicada: StrictBool = False
     itens: Annotated[list[EntradaItem], Field(min_length=1, max_length=100)]
 
     @field_validator("itens")
@@ -65,10 +64,6 @@ class EntradaReceita(Entrada):
         if len({item.ingrediente_id for item in itens}) != len(itens):
             raise ValueError("Cada ingrediente pode aparecer uma vez.")
         return itens
-
-
-class Publicacao(Entrada):
-    publicada: StrictBool
 
 
 def buscar_receita(
@@ -142,7 +137,6 @@ def receita_json(receita: Receita, itens: IngredientesReceita) -> dict[str, Any]
         "id": str(receita.id),
         "nome": receita.nome,
         "descricao": receita.descricao,
-        "publicada": receita.publicada,
         "rendimentoTeorico": decimal_texto(receita.rendimento_teorico),
         "percentualPerda": decimal_texto(receita.percentual_perda),
         "custoEmbalagem": decimal_texto(receita.custo_embalagem),
@@ -176,11 +170,8 @@ def salvar_receita(db: Session, receita: Receita, entrada: EntradaReceita) -> di
     }
     if len(ingredientes) != len(ids):
         raise nao_encontrado("Um ingrediente da receita não foi encontrado.")
-    receita.nome, receita.descricao, receita.publicada = (
-        entrada.nome,
-        entrada.descricao,
-        entrada.publicada,
-    )
+    receita.nome = entrada.nome
+    receita.descricao = entrada.descricao
     receita.rendimento_teorico = Decimal(entrada.rendimento_teorico)
     receita.percentual_perda = Decimal(entrada.percentual_perda)
     receita.custo_embalagem = Decimal(entrada.custo_embalagem)
@@ -255,18 +246,6 @@ def editar_receita(id: UUID, entrada: EntradaReceita, usuario: Admin, db: Db) ->
         db, usuario.estabelecimento_id, id, bloquear=True, erro="Registro não encontrado."
     )
     return salvar_receita(db, receita, entrada)
-
-
-@router.patch("/{id}/publicacao")
-def publicar_receita(id: UUID, entrada: Publicacao, usuario: Admin, db: Db) -> dict[str, Any]:
-    estabelecimento = usuario.estabelecimento_id
-    receita = buscar_receita(
-        db, estabelecimento, id, bloquear=True, erro="Registro não encontrado."
-    )
-    receita.publicada = entrada.publicada
-    corpo = receita_json(receita, itens_por_receita(db, estabelecimento, [id])[id])
-    db.commit()
-    return corpo
 
 
 @router.delete("/{id}", status_code=204)

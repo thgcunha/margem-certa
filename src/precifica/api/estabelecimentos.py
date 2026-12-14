@@ -58,7 +58,6 @@ def configuracao_json(registro: ConfiguracaoCusto) -> dict[str, str]:
 def preferencias_json(registro: Estabelecimento) -> dict[str, str | None]:
     return {
         "canalPadraoId": str(registro.canal_padrao_id) if registro.canal_padrao_id else None,
-        "canalCatalogoId": str(registro.canal_catalogo_id) if registro.canal_catalogo_id else None,
     }
 
 

@@ -4,7 +4,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Response
 from pydantic import Field, StrictBool
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -36,7 +36,6 @@ class Ativacao(Entrada):
 
 class Preferencias(Entrada):
     canal_padrao_id: UUID | None
-    canal_catalogo_id: UUID | None
 
 
 class EntradaModelo(Entrada):
@@ -178,19 +177,14 @@ def adicionar_modelo(entrada: EntradaModelo, usuario: Admin, db: Db) -> dict[str
 @router.patch("/preferencias")
 def preferencias(entrada: Preferencias, usuario: Admin, db: Db) -> dict[str, str | None]:
     estabelecimento = estabelecimento_por_id(db, usuario.estabelecimento_id, bloquear=True)
-    ids = {entrada.canal_catalogo_id, entrada.canal_padrao_id} - {None}
-    validos = db.scalar(
-        select(func.count())
-        .select_from(CanalVenda)
-        .where(
-            CanalVenda.estabelecimento_id == estabelecimento.id,
-            CanalVenda.ativo.is_(True),
-            CanalVenda.id.in_(ids),
+    if entrada.canal_padrao_id is not None:
+        buscar_canal(
+            db,
+            estabelecimento.id,
+            entrada.canal_padrao_id,
+            ativo=True,
+            erro="Escolha canais de venda ativos deste estabelecimento.",
         )
-    )
-    if validos != len(ids):
-        raise nao_encontrado("Escolha canais de venda ativos deste estabelecimento.")
-    estabelecimento.canal_catalogo_id = entrada.canal_catalogo_id
     estabelecimento.canal_padrao_id = entrada.canal_padrao_id
     corpo = preferencias_json(estabelecimento)
     db.commit()

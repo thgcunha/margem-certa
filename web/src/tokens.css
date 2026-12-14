@@ -1,0 +1,60 @@
+:root {
+  color-scheme: light;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-synthesis: none;
+  color: var(--texto);
+  background: var(--fundo);
+  line-height: 1.5;
+
+  --marca: #963b2d;
+  --marca-hover: #7e3024;
+  --marca-suave: #f8e8df;
+  --acento: #e98255;
+  --escuro: #2b2020;
+  --escuro-ativo: #51312c;
+  --escuro-texto: #e9dfd9;
+  --fundo: #f7f6f3;
+  --papel: #fff;
+  --segundo: #f3f0ec;
+  --texto: #262120;
+  --suave: #706662;
+  --borda: #e7e1da;
+  --controle-borda: #96877f;
+  --linha: #eee9e4;
+  --sucesso: #237a4b;
+  --sucesso-fundo: #e8f3eb;
+  --aviso: #855407;
+  --aviso-fundo: #fcf1dc;
+  --erro: #b42318;
+  --erro-fundo: #fdf0ee;
+  --info: #2563a0;
+  --info-fundo: #edf3fa;
+  --foco: #a34232;
+  --sombra-modal: 0 16px 44px rgb(43 32 32 / 17%);
+
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 20px;
+  --s6: 24px;
+  --s8: 32px;
+  --s10: 40px;
+  --s12: 48px;
+  --s16: 64px;
+
+  --raio-controle: 8px;
+  --raio-card: 12px;
+  --altura-controle: 44px;
+  --altura-topo: 64px;
+  --largura-sidebar: 232px;
+  --largura-conteudo: 1440px;
+  --texto-xs: 12px;
+  --texto-sm: 13px;
+  --texto-md: 14px;
+  --titulo-secao: 20px;
+  --titulo-pagina: 32px;
+  --transicao: 150ms ease;
+  --camada-navegacao: 5;
+  --camada-atalho: 10;
+}

@@ -34,26 +34,14 @@ def test_health_e_swagger(
         spec = client.get("/docs-json")
         assert spec.status_code == status_docs
         if status_docs == 200:
-            assert "/publico/{slug}/catalogo" in spec.json()["paths"]
-            produto = spec.json()["components"]["schemas"]["ProdutoPublico"]
-            assert produto["properties"]["preco"]["type"] == "string"
+            assert "/auth/login" in spec.json()["paths"]
+            assert "/publico/{slug}/catalogo" not in spec.json()["paths"]
 
 
-def test_catalogo_rejeita_slug_invalido() -> None:
+def test_antiga_rota_publica_nao_expoe_receitas() -> None:
     with TestClient(create_app(Settings(database_url=BANCO_SEM_SERVIDOR))) as client:
-        resposta = client.get("/publico/Slug_Inv%C3%A1lido/catalogo")
-
-    assert resposta.status_code == 400
-    assert resposta.json() == {
-        "statusCode": 400,
-        "message": "Dados inválidos.",
-        "detalhes": [
-            {
-                "campo": "",
-                "mensagem": "Invalid string: must match pattern /^[a-z0-9]+(?:-[a-z0-9]+)*$/u",
-            }
-        ],
-    }
+        assert client.get("/publico/salgados-demo/catalogo").status_code == 404
+        assert client.get("/receitas").status_code == 401
 
 
 def test_cors_libera_origem_configurada() -> None:

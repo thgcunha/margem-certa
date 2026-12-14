@@ -15,7 +15,6 @@ from precifica.api import (
     receitas,
     relatorios,
 )
-from precifica.api.catalogo import router as catalogo_router
 from precifica.api.http import ErroHTTP, erro_dominio, erro_http, erro_integridade, erro_validacao
 from precifica.api.schemas import Saude
 from precifica.config import Settings
@@ -57,7 +56,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_methods=["GET", "HEAD", "PUT", "PATCH", "POST", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
     )
-    app.include_router(catalogo_router)
     for modulo in (auth, estabelecimentos, ingredientes, receitas, canais, calculo, relatorios):
         app.include_router(modulo.router)
 

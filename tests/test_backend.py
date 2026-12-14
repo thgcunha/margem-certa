@@ -43,7 +43,7 @@ def test_senha_provisoria_invalida_token_antigo_e_seed_preserva_a_troca(
     headers = login(client, "admin@salgados-demo.test", SENHA_ADMIN)
     bloqueio = client.get("/usuarios/me", headers=headers)
     assert bloqueio.status_code == 403 and bloqueio.json()["codigo"] == "SenhaProvisoria"
-    assert client.get("/publico/salgados-demo/catalogo", headers=headers).status_code == 200
+    assert client.get("/health", headers=headers).status_code == 200
     for senha, status in [(SENHA_ADMIN, 409), ("curta", 400), ("é" * 37, 400)]:
         resposta = client.patch(
             "/usuarios/me/senha",
@@ -178,9 +178,6 @@ def test_ficha_calculo_historico_relatorio_e_isolamento(sessoes: Sessoes) -> Non
         == "1.1"
     )
     assert client.delete(caminho, headers=admin).status_code == 409
-    assert client.patch(
-        rota_receita + "/publicacao", headers=admin, json={"publicada": True}
-    ).json()["publicada"]
     assert client.delete(rota_receita, headers=admin).content == b""
     assert client.delete(caminho, headers=admin).status_code == 204
 
@@ -219,7 +216,7 @@ def test_alteracoes_concorrentes_encadeiam_historico(sessoes: Sessoes) -> None:
     assert recente["precoNovo"] == client.get(caminho, headers=admin).json()["precoEmbalagem"]
 
 
-def test_canais_preferencias_e_catalogo(sessoes: Sessoes) -> None:
+def test_canal_padrao_e_desativacao(sessoes: Sessoes) -> None:
     client, admin, operador, outro = sessoes
     modelos = client.get("/canais/modelos", headers=operador).json()
     assert any(
@@ -235,17 +232,16 @@ def test_canais_preferencias_e_catalogo(sessoes: Sessoes) -> None:
     canal = ativado.json()
     assert canal["taxaTotal"] == "7.7"
     id_canal = canal["id"]
-    preferencias = {"canalPadraoId": id_canal, "canalCatalogoId": id_canal}
+    preferencias = {"canalPadraoId": id_canal}
     rota = "/canais/preferencias"
     assert client.patch(rota, headers=outro, json=preferencias).status_code == 404
     assert client.patch(rota, headers=admin, json=preferencias).json() == preferencias
-    catalogo = "/publico/salgados-demo/catalogo"
-    assert client.get(catalogo).json()["produtos"] == []
     caminho = f"/canais/{id_canal}"
     assert client.patch(caminho + "/ativo", headers=admin, json={"ativo": False}).status_code == 200
     assert client.get(caminho, headers=operador).json()["ativo"] is False
-    assert client.get(catalogo).json()["produtos"][0]["preco"] == "3.50"
-    assert client.get("/estabelecimentos/atual", headers=operador).json()["canalCatalogoId"] is None
+    atual = client.get("/estabelecimentos/atual", headers=operador).json()
+    assert atual["canalPadraoId"] is None
+    assert "canalCatalogoId" not in atual
     relatorio = client.get("/relatorios/precos-por-canal", headers=operador).json()
     assert all(linha["canalId"] != id_canal for linha in relatorio["canais"])
     assert client.delete(caminho, headers=admin).status_code == 204

@@ -19,7 +19,6 @@ from precifica.models import (
     Perfil,
     PrecoPraticado,
     Receita,
-    TipoCanal,
     Usuario,
 )
 
@@ -48,60 +47,6 @@ def _estabelecimento_demo(sessao: Session, slug: str, nome: str) -> UUID:
         .on_conflict_do_nothing(constraint="uq_estabelecimentos_slug")
     )
     return sessao.scalars(select(Estabelecimento.id).where(Estabelecimento.slug == slug)).one()
-
-
-def semear_catalogo(sessao: Session) -> None:
-    estabelecimento_id = _estabelecimento_demo(sessao, SLUG_DEMO, "Salgados Demo")
-    sessao.execute(
-        insert(CanalVenda)
-        .values(
-            estabelecimento_id=estabelecimento_id,
-            tipo=TipoCanal.PRESENCIAL,
-            nome="Balcão",
-            modelo="BALCAO",
-        )
-        .on_conflict_do_nothing(constraint="uq_canais_venda_modelo")
-    )
-    canal_id = sessao.scalars(
-        select(CanalVenda.id).where(
-            CanalVenda.estabelecimento_id == estabelecimento_id, CanalVenda.modelo == "BALCAO"
-        )
-    ).one()
-
-    produtos = (
-        ("Coxinha de frango", "Coxinha artesanal", True, Decimal("4.50")),
-        ("Empada em teste", None, False, Decimal("5.00")),
-        ("Pão de queijo", None, True, None),
-    )
-    for nome, descricao, publicada, preco in produtos:
-        sessao.execute(
-            insert(Receita)
-            .values(
-                estabelecimento_id=estabelecimento_id,
-                nome=nome,
-                descricao=descricao,
-                rendimento_teorico=Decimal("100"),
-                publicada=publicada,
-            )
-            .on_conflict_do_nothing(constraint="uq_receitas_nome")
-        )
-        if preco is None:
-            continue
-        receita_id = sessao.scalars(
-            select(Receita.id).where(
-                Receita.estabelecimento_id == estabelecimento_id, Receita.nome == nome
-            )
-        ).one()
-        sessao.execute(
-            insert(PrecoPraticado)
-            .values(
-                estabelecimento_id=estabelecimento_id,
-                receita_id=receita_id,
-                canal_venda_id=canal_id,
-                valor=preco,
-            )
-            .on_conflict_do_nothing(index_elements=["receita_id", "canal_venda_id"])
-        )
 
 
 def semear_demonstracoes(sessao: Session, senha_admin_hash: str, senha_operador_hash: str) -> None:
@@ -161,7 +106,6 @@ def semear_demonstracoes(sessao: Session, senha_admin_hash: str, senha_operador_
                 estabelecimento_id=estabelecimento,
                 nome=receita,
                 rendimento_teorico=rendimento,
-                publicada=True,
                 descricao="Produto fictício para demonstração da precificação.",
                 custo_embalagem=20 if salgado else 0,
                 custo_gas_energia=15 if salgado else 0,
@@ -258,10 +202,7 @@ def main() -> None:
     try:
         with Session(engine) as sessao, sessao.begin():
             semear_demonstracoes(sessao, hashes[0], hashes[1])
-        print(
-            f"Dados fictícios disponíveis em /publico/{SLUG_DEMO}/catalogo "
-            "e /publico/confeitaria-demo/catalogo"
-        )
+        print("Dados fictícios gerados para salgados-demo e confeitaria-demo.")
     finally:
         engine.dispose()
 

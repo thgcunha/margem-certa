@@ -16,7 +16,7 @@ from precifica.api.auth import gerar_hash
 from precifica.config import Settings
 from precifica.db import criar_engine
 from precifica.main import create_app
-from precifica.seed import semear_catalogo, semear_demonstracoes
+from precifica.seed import semear_demonstracoes
 
 SENHA_ADMIN = "Senha-provisoria-admin"
 SENHA_OPERADOR = "Senha-provisoria-operador"
@@ -55,14 +55,6 @@ def banco(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[TestClient, Engine]
                 conexao.execute(DropSchema(esquema, cascade=True))
     finally:
         engine.dispose()
-
-
-@pytest.fixture
-def catalogo(banco: tuple[TestClient, Engine]) -> tuple[TestClient, Engine]:
-    _, engine = banco
-    with Session(engine) as sessao, sessao.begin():
-        semear_catalogo(sessao)
-    return banco
 
 
 @lru_cache(maxsize=1)

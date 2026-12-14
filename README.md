@@ -1,6 +1,6 @@
 # Precifica em Python
 
-API para pequenos negócios de alimentação calcularem custos, sugerirem preços por canal e publicarem um catálogo. O backend inclui autenticação, cadastros, histórico de preços, simulação e relatório de margens, com dados fictícios no PostgreSQL.
+Aplicação de precificação para pequenos negócios de alimentação. O painel React usa o FastAPI para autenticação, fichas técnicas, histórico de preços, simulações e relatórios de margem. O PostgreSQL local pode ser preenchido com dados fictícios.
 
 ## Executar no PowerShell
 
@@ -21,17 +21,27 @@ uv run --locked python -m precifica.seed
 uv run --locked uvicorn precifica.main:create_app --factory --reload --no-proxy-headers
 ```
 
-Se a porta local 55432 estiver ocupada, altere `POSTGRES_PORT` e a porta em `DATABASE_URL` no seu `.env`. O Compose usa o projeto `precifica-python` e um volume próprio. Em uma instalação nova, o catálogo mostra a Coxinha de frango por `"3.50"`. O seed preserva valores já cadastrados, incluindo a demonstração da Fase 1.
+Se a porta local 55432 estiver ocupada, altere `POSTGRES_PORT` e a porta em `DATABASE_URL` no seu `.env`. O Compose usa o projeto `precifica-python` e um volume próprio. O seed preserva os valores já cadastrados.
 
-Em outro terminal, consulte o exemplo fictício.
+## Interface React
+
+Com Node.js 24 instalado, mantenha a API rodando e abra outro PowerShell na raiz do projeto.
 
 ```powershell
-Invoke-RestMethod http://127.0.0.1:8000/health
-Invoke-RestMethod http://127.0.0.1:8000/publico/salgados-demo/catalogo |
-    ConvertTo-Json -Depth 5
+if (-not (Test-Path web/.env)) { Copy-Item web/.env.example web/.env }
+npm.cmd --prefix web ci
+npm.cmd --prefix web run dev -- --host localhost --port 5173 --strictPort
 ```
 
-No Swagger, use `POST /auth/login` com `admin@salgados-demo.test` ou `operador@salgados-demo.test` e a senha fictícia que você definiu no seed. Autorize com o `accessToken` e chame `PATCH /usuarios/me/senha` com `senhaAtual` e `senhaNova`. Faça login com a senha nova e autorize com o novo token. O seed também inclui `admin@confeitaria-demo.test` e `operador@confeitaria-demo.test`. [Swagger UI](http://127.0.0.1:8000/docs) · [OpenAPI](http://127.0.0.1:8000/docs-json)
+Abra o painel e entre com `admin@salgados-demo.test` ou `operador@salgados-demo.test` e a senha fictícia que você definiu no seed. No primeiro acesso, troque a senha e entre de novo. Em **Precificação**, selecione **Coxinha de frango** e **iFood**, simule uma margem e, como administrador, salve um preço praticado. Consulte o resultado em **Relatórios**. [Painel](http://localhost:5173) · [Swagger UI](http://127.0.0.1:8000/docs)
+
+O arquivo `web/.env` define `VITE_API_URL`. Se mudar o endereço do FastAPI, ajuste essa variável antes de subir ou compilar a interface. Se mudar o endereço do React, ajuste também `WEB_ORIGIN` no `.env` da API.
+
+```powershell
+npm.cmd --prefix web run build
+```
+
+O build gera a interface estática em `web/dist/`. As dependências são registradas em `web/package-lock.json`.
 
 Para parar o banco e preservar seus dados, use `docker compose stop`.
 
@@ -63,6 +73,15 @@ Remove-Item Env:DATABASE_TEST_URL
 
 Os testes de domínio e de `/health` rodam sem um servidor de banco. O GitHub Actions usa um PostgreSQL descartável.
 
+O CI também verifica o build do React e roda os testes Playwright com respostas simuladas da API. Para executá-los localmente, abra um PowerShell na raiz do projeto.
+
+```powershell
+Push-Location web
+npx.cmd playwright install chromium
+npm.cmd run test:login
+Pop-Location
+```
+
 ## Mesmo produto, duas stacks
 
-O NestJS usa Prisma e serializa o preço público com duas casas decimais. A versão Python usa consultas SQLAlchemy com uma sessão por requisição e entrega a mesma forma de resposta ao React. O Alembic versiona as tabelas e o pytest verifica os fluxos HTTP contra PostgreSQL. [Contrato de referência](docs/CONTRACT.md) · [Guia de estudo e entrevista](docs/ESTUDO.md)
+O NestJS usa Prisma. A versão Python usa SQLAlchemy com uma sessão por requisição e entrega ao React os campos e as escalas decimais que o painel espera. O Alembic versiona as tabelas e o pytest verifica os fluxos HTTP contra PostgreSQL. [Contrato de referência](docs/CONTRACT.md) · [Guia de estudo e entrevista](docs/ESTUDO.md)

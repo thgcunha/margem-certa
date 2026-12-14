@@ -1,7 +1,7 @@
 [project]
 name = "precifica"
 version = "0.1.0"
-description = "API de precificação e catálogo para pequenos negócios de alimentação."
+description = "API de precificação para pequenos negócios de alimentação."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
