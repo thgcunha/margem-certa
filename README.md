@@ -1,6 +1,6 @@
 # Precifica em Python
 
-API para pequenos negócios de alimentação calcularem custos, sugerirem preços por canal e publicarem um catálogo. Esta etapa entrega o catálogo público com dados fictícios no PostgreSQL e o primeiro cálculo de domínio, testado separadamente.
+API para pequenos negócios de alimentação calcularem custos, sugerirem preços por canal e publicarem um catálogo. O backend inclui autenticação, cadastros, histórico de preços, simulação e relatório de margens, com dados fictícios no PostgreSQL.
 
 ## Executar no PowerShell
 
@@ -9,14 +9,19 @@ Com o Docker Desktop iniciado e o [uv instalado](https://docs.astral.sh/uv/getti
 ```powershell
 uv python install 3.12
 uv sync --locked
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+Defina `JWT_SECRET`, `SEED_ADMIN_PASSWORD` e `SEED_OPERADOR_PASSWORD` no seu `.env`. Para gerar o segredo em PowerShell 7, use `[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))`. Em seguida, aplique as migrações, gere os dados fictícios e inicie a API.
+
+```powershell
 docker compose up -d --wait
 uv run --locked alembic upgrade head
 uv run --locked python -m precifica.seed
-uv run --locked uvicorn precifica.main:create_app --factory --reload
+uv run --locked uvicorn precifica.main:create_app --factory --reload --no-proxy-headers
 ```
 
-O comando de cópia é para a primeira execução. Use o `.env` que você já configurou nas execuções seguintes. Se a porta local 55432 estiver ocupada, altere `POSTGRES_PORT` e a porta em `DATABASE_URL` no seu `.env`. O Compose usa o projeto `precifica-python` e um volume próprio.
+Se a porta local 55432 estiver ocupada, altere `POSTGRES_PORT` e a porta em `DATABASE_URL` no seu `.env`. O Compose usa o projeto `precifica-python` e um volume próprio. Em uma instalação nova, o catálogo mostra a Coxinha de frango por `"3.50"`. O seed preserva valores já cadastrados, incluindo a demonstração da Fase 1.
 
 Em outro terminal, consulte o exemplo fictício.
 
@@ -26,7 +31,9 @@ Invoke-RestMethod http://127.0.0.1:8000/publico/salgados-demo/catalogo |
     ConvertTo-Json -Depth 5
 ```
 
-O catálogo traz a Coxinha de frango por `"4.50"`. O Swagger está em [Swagger UI](http://127.0.0.1:8000/docs) e o JSON em [OpenAPI](http://127.0.0.1:8000/docs-json). Para parar o banco e preservar seus dados, use `docker compose stop`.
+No Swagger, use `POST /auth/login` com `admin@salgados-demo.test` ou `operador@salgados-demo.test` e a senha fictícia que você definiu no seed. Autorize com o `accessToken` e chame `PATCH /usuarios/me/senha` com `senhaAtual` e `senhaNova`. Faça login com a senha nova e autorize com o novo token. O seed também inclui `admin@confeitaria-demo.test` e `operador@confeitaria-demo.test`. [Swagger UI](http://127.0.0.1:8000/docs) · [OpenAPI](http://127.0.0.1:8000/docs-json)
+
+Para parar o banco e preservar seus dados, use `docker compose stop`.
 
 | Variável | Uso |
 | --- | --- |
@@ -35,7 +42,10 @@ O catálogo traz a Coxinha de frango por `"4.50"`. O Swagger está em [Swagger U
 | `APP_ENV`, `SWAGGER_ENABLED` | Swagger disponível em desenvolvimento e teste. Em produção, habilite explicitamente com `SWAGGER_ENABLED=true`. |
 | `WEB_ORIGIN` | Origem HTTP ou HTTPS autorizada pelo CORS, sem barra final. Obrigatória em produção. |
 | `DATABASE_TEST_URL` | Conexão usada pelos testes de integração. Cada teste cria e remove seu próprio esquema. |
-| `JWT_SECRET`, `SEED_ADMIN_PASSWORD`, `SEED_OPERADOR_PASSWORD` | Reservadas para a Fase 2. O seed da Fase 1 popula somente o catálogo. |
+| `JWT_SECRET` | Segredo de pelo menos 32 bytes para assinar e verificar JWTs de uma hora. |
+| `SEED_ADMIN_PASSWORD`, `SEED_OPERADOR_PASSWORD` | Senhas provisórias das contas fictícias. Use pelo menos 12 caracteres e no máximo 72 bytes em UTF-8. Execute o seed novamente para completar dados de demonstração preservando as senhas e os sinalizadores de primeiro acesso existentes. |
+
+O limite de login é de oito tentativas por IP em 60 segundos, na memória de cada processo. O comando local usa o IP da conexão. Se a API rodar atrás de um proxy, configure `--proxy-headers --forwarded-allow-ips` com os IPs da infraestrutura confiável.
 
 ## Verificar
 
@@ -55,4 +65,4 @@ Os testes de domínio e de `/health` rodam sem um servidor de banco. O GitHub Ac
 
 ## Mesmo produto, duas stacks
 
-O NestJS usa Prisma e serializa o preço público com duas casas decimais. A versão Python usa consultas SQLAlchemy com uma sessão por requisição e entrega a mesma forma de resposta ao React. O Alembic versiona as tabelas e o pytest verifica o caminho de leitura no PostgreSQL. Veja o [contrato de referência](docs/CONTRACT.md).
+O NestJS usa Prisma e serializa o preço público com duas casas decimais. A versão Python usa consultas SQLAlchemy com uma sessão por requisição e entrega a mesma forma de resposta ao React. O Alembic versiona as tabelas e o pytest verifica os fluxos HTTP contra PostgreSQL. [Contrato de referência](docs/CONTRACT.md) · [Guia de estudo e entrevista](docs/ESTUDO.md)

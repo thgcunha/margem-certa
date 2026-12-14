@@ -50,9 +50,14 @@ A execução local do NestJS com seu seed fictício retornou 200 para o mesmo ca
 
 Os dois backends responderam a `/health`, `/docs` e `/docs-json` localmente. Os testes do FastAPI conferem o formato e o status dos erros 400 e 404 observados no NestJS, além da troca do canal público e dos campos expostos no catálogo. Em produção, `SWAGGER_ENABLED=true` habilita `/docs` e `/docs-json`. Os geradores OpenAPI podem usar metadados diferentes.
 
-## Pontos para os incrementos autenticados
+## Fluxos autenticados da Fase 2
 
-- `POST /auth/login` entrega `accessToken` e `usuario`. Preserve `precisaTrocarSenha` dentro de `usuario`, o 401 para credenciais inválidas e o 429 a partir da nona tentativa na janela. A troca de senha retorna 204, libera o usuário e invalida o token anterior.
+FastAPI e NestJS publicaram as mesmas 37 operações HTTP na comparação local. Com seeds fictícios em bancos separados, comparei as respostas de saúde, catálogo, login, troca de senha, estabelecimento, ingredientes, canais, cálculo, salvamento, simulação, relatório e indicadores. A comparação normalizou os IDs, tokens e horários gerados em cada execução.
+
+- `POST /auth/login` recebe `{"email":"admin@salgados-demo.test","senha":"senha-ficticia-local"}` e entrega `accessToken`, `tokenType: "Bearer"`, `expiresIn: 3600` e `usuario`, com `precisaTrocarSenha` dentro de `usuario`. Credenciais inválidas retornam 401. O limite retorna 429 a partir da nona tentativa na janela.
+- `PATCH /usuarios/me/senha` recebe `senhaAtual` e `senhaNova`, retorna 204 sem corpo, libera o usuário e invalida o token anterior. O primeiro acesso bloqueia as demais rotas internas com 403 e `codigo: "SenhaProvisoria"`.
 - Listas paginadas usam `pagina` (padrão 1), `tamanho` (padrão 20, até 100) e `busca` quando suportada, com `itens`, `total`, `pagina` e `tamanho` na resposta. O cliente React lê `message` e dá preferência às mensagens de `detalhes` quando presentes.
-- A simulação retorna 200 e aceita o perfil `OPERADOR`. O salvamento do preço praticado exige `ADMIN`. Campos monetários e percentuais são strings. Consulte os testes de preços, relatórios e canais para fixar as escalas e os nulos de cada resposta.
-- A Fase 1 cobre saúde, documentação e catálogo no FastAPI. Os exemplos detalhados, as permissões e os filtros das demais rotas serão verificados com a execução da referência à medida que forem portados.
+- A simulação retorna 200, aceita pelo menos um ajuste e está disponível para `OPERADOR`. O salvamento do preço praticado exige `ADMIN` e recebe `{"valor":"3.50"}`. O indicador mensal registra cada salvamento no fuso America/Sao_Paulo.
+- Em um banco novo, o seed da Fase 2 usa a mesma ficha fictícia do NestJS. A Coxinha de frango no iFood retorna `custoIngredientes: "68.34"`, `custoDiretoUnitario: "1.48"`, `precoSugerido: "4.13"` e `percentualMargemReal: "17.96"` ao preço de `"3.90"`. Ao gravar `"3.50"`, a margem é `"13.62"` e o equilíbrio é de `"1498"` unidades.
+- `GET /canais?todos=true` inclui inativos. `GET /canais/{id}` permite consultar um canal inativo do mesmo estabelecimento. Simulação, relatórios e seleção pública só usam canais ativos.
+- A quantidade e o preço cadastrado de ingredientes são strings decimais sem zeros finais. O custo de referência usa seis casas e o preço praticado usa duas. O ponto de equilíbrio inclui a contribuição em dinheiro e unidades inteiras em texto, ou informa `pontoEquilibrio: null` e o motivo quando a contribuição não é positiva.

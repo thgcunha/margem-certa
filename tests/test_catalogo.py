@@ -1,61 +1,18 @@
-import os
-from collections.abc import Iterator
 from decimal import Decimal
-from uuid import uuid4
 
 import pytest
 from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, select
-from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from sqlalchemy.schema import CreateSchema, DropSchema
 
 from alembic import command
-from precifica.config import Settings
-from precifica.db import criar_engine
-from precifica.main import create_app
 from precifica.models import CanalVenda, Estabelecimento, PrecoPraticado, Receita, TipoCanal
 from precifica.seed import SLUG_DEMO, semear_catalogo
 
 pytestmark = pytest.mark.integration
 ROTA_CATALOGO = f"/publico/{SLUG_DEMO}/catalogo"
-
-
-@pytest.fixture
-def catalogo(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[TestClient, Engine]]:
-    url_teste = os.getenv("DATABASE_TEST_URL")
-    if not url_teste:
-        pytest.skip("Configure DATABASE_TEST_URL para os testes de integração.")
-
-    configuracao = Settings(database_url=url_teste, app_env="test")
-    engine = criar_engine(configuracao.database_url)
-    esquema = f"teste_{uuid4().hex}"
-    url_isolada = make_url(configuracao.database_url).update_query_dict(
-        {"options": f"-c search_path={esquema}"}
-    )
-    dsn_isolada = url_isolada.render_as_string(hide_password=False)
-    engine_isolado = criar_engine(dsn_isolada)
-
-    try:
-        with engine.begin() as conexao:
-            conexao.execute(CreateSchema(esquema))
-        try:
-            monkeypatch.setenv("DATABASE_URL", dsn_isolada)
-            command.upgrade(Config("alembic.ini"), "head")
-            with Session(engine_isolado) as sessao, sessao.begin():
-                semear_catalogo(sessao)
-            with TestClient(
-                create_app(Settings(database_url=dsn_isolada, app_env="test"))
-            ) as client:
-                yield client, engine_isolado
-        finally:
-            engine_isolado.dispose()
-            with engine.begin() as conexao:
-                conexao.execute(DropSchema(esquema, cascade=True))
-    finally:
-        engine.dispose()
 
 
 def test_catalogo_expoe_so_produtos_publicados_com_preco(
@@ -141,6 +98,19 @@ def test_migracao_pode_ser_reaplicada(catalogo: tuple[TestClient, Engine]) -> No
     command.check(migracoes)
 
     assert client.get(ROTA_CATALOGO).status_code == 404
+
+
+def test_migracao_da_fase_2_preserva_catalogo_da_fase_1(
+    catalogo: tuple[TestClient, Engine],
+) -> None:
+    client, _ = catalogo
+    migracoes = Config("alembic.ini")
+    command.downgrade(migracoes, "0001")
+    antes = client.get(ROTA_CATALOGO).json()
+
+    command.upgrade(migracoes, "head")
+
+    assert client.get(ROTA_CATALOGO).json() == antes
 
 
 def test_seed_reexecutado_preserva_preco_editado(catalogo: tuple[TestClient, Engine]) -> None:

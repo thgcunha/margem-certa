@@ -2,12 +2,25 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.exc import IntegrityError
 
+from precifica.api import (
+    auth,
+    calculo,
+    canais,
+    estabelecimentos,
+    ingredientes,
+    receitas,
+    relatorios,
+)
 from precifica.api.catalogo import router as catalogo_router
+from precifica.api.http import ErroHTTP, erro_dominio, erro_http, erro_integridade, erro_validacao
 from precifica.api.schemas import Saude
 from precifica.config import Settings
 from precifica.db import criar_engine
+from precifica.domain.erros import ErroDeDominio
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -17,6 +30,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         engine = criar_engine(configuracao.database_url)
         app.state.engine = engine
+        # Consultas com várias leituras veem um único estado do PostgreSQL.
+        app.state.engine_leitura = engine.execution_options(isolation_level="REPEATABLE READ")
         try:
             yield
         finally:
@@ -30,6 +45,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url="/docs-json" if configuracao.publicar_swagger else None,
         redoc_url=None,
     )
+    app.state.settings = configuracao
+    app.state.limite_login = auth.LimiteLogin()
+    app.add_exception_handler(ErroHTTP, erro_http)
+    app.add_exception_handler(RequestValidationError, erro_validacao)
+    app.add_exception_handler(ErroDeDominio, erro_dominio)
+    app.add_exception_handler(IntegrityError, erro_integridade)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[configuracao.web_origin],
@@ -37,6 +58,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=["Authorization", "Content-Type"],
     )
     app.include_router(catalogo_router)
+    for modulo in (auth, estabelecimentos, ingredientes, receitas, canais, calculo, relatorios):
+        app.include_router(modulo.router)
 
     @app.get("/health", tags=["Saúde da API"])
     def health() -> Saude:

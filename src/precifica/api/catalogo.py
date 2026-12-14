@@ -60,8 +60,6 @@ def obter_catalogo(
 
 
 def buscar_catalogo(sessao: Session, slug: str) -> Catalogo | None:
-    # A escolha do canal e a leitura dos preços veem o mesmo estado do banco.
-    sessao.connection(execution_options={"isolation_level": "REPEATABLE READ"})
     canal_publico = aliased(CanalVenda)
     balcao = aliased(CanalVenda)
     consulta_estabelecimento = (

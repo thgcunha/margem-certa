@@ -1,19 +1,31 @@
 from typing import Literal, Self
 from urllib.parse import urlsplit
 
-from pydantic import field_validator, model_validator
+from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True
+    )
 
     database_url: str
     app_env: Literal["development", "test", "production"] = "development"
     web_origin: str = "http://localhost:5173"
     swagger_enabled: bool = False
+    jwt_secret: SecretStr | None = None
+    seed_admin_password: SecretStr | None = None
+    seed_operador_password: SecretStr | None = None
+
+    @field_validator("jwt_secret")
+    @classmethod
+    def validar_jwt_secret(cls, valor: SecretStr | None) -> SecretStr | None:
+        if valor is not None and len(valor.get_secret_value().encode("utf-8")) < 32:
+            raise ValueError("Configure JWT_SECRET com pelo menos 32 bytes.")
+        return valor
 
     @field_validator("database_url")
     @classmethod
