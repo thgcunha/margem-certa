@@ -43,6 +43,12 @@ npm.cmd --prefix web run build
 
 O build gera a interface estática em `web/dist/`. As dependências são registradas em `web/package-lock.json`.
 
+## Importar ingredientes por CSV
+
+Entre como administrador e abra **Ingredientes → Importar CSV**. Baixe o modelo, preencha as linhas, escolha o arquivo e clique em **Validar arquivo**. A prévia mostra os ingredientes válidos e o número de cada linha que precisa de correção. Ao clicar em **Confirmar importação**, a API valida novamente e grava o lote inteiro em uma transação.
+
+Use UTF-8, até 500 ingredientes e até 1 MiB por arquivo. O cabeçalho aceita as quatro colunas do modelo em qualquer ordem. Separe as colunas com ponto e vírgula ou vírgula. Valores como `23,50` precisam de aspas quando o separador também for vírgula. Use `g`, `kg`, `ml`, `l` ou `un` para a unidade. Nomes repetidos no arquivo ou já cadastrados no estabelecimento impedem a confirmação. [Modelo CSV](web/public/modelo-ingredientes.csv)
+
 Para parar o banco e preservar seus dados, use `docker compose stop`.
 
 | Variável | Uso |

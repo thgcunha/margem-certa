@@ -1,6 +1,6 @@
 import { Select } from '../components/ui/Select';
-import { History, Plus } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { History, Plus, Upload } from 'lucide-react';
+import { lazy, Suspense, useState, type FormEvent } from 'react';
 import {
   Busca,
   Cabecalho,
@@ -25,6 +25,11 @@ import {
 import type { AlteracaoPreco, Ingrediente, Pagina, Unidade } from '../types';
 
 const unidades: Unidade[] = ['g', 'kg', 'ml', 'l', 'un'];
+const ImportarIngredientes = lazy(async () => {
+  const componente = await import('../components/ImportarIngredientes');
+  return { default: componente.ImportarIngredientes };
+});
+
 type Edicao =
   | { modo: 'criar' }
   | {
@@ -190,6 +195,7 @@ export function IngredientesPage() {
   const [busca, setBusca] = useState('');
   const [pagina, setPagina] = useState(1);
   const [edicao, setEdicao] = useState<Edicao | null>(null);
+  const [importando, setImportando] = useState(false);
   const [status, setStatus] = useState('');
   const consulta = useConsulta<Pagina<Ingrediente>>(
     rotaPaginada('/ingredientes', pagina, busca),
@@ -218,12 +224,20 @@ export function IngredientesPage() {
         descricao="Gerencie insumos, embalagens e preços de compra."
         acao={
           admin && (
-            <button
-              className="botao"
-              onClick={() => setEdicao({ modo: 'criar' })}
-            >
-              <Plus size={19} /> Novo ingrediente
-            </button>
+            <div className="acoes-cenarios">
+              <button
+                className="botao botao-sec"
+                onClick={() => setImportando(true)}
+              >
+                <Upload size={17} aria-hidden="true" /> Importar CSV
+              </button>
+              <button
+                className="botao"
+                onClick={() => setEdicao({ modo: 'criar' })}
+              >
+                <Plus size={19} /> Novo ingrediente
+              </button>
+            </div>
           )
         }
       />
@@ -368,6 +382,33 @@ export function IngredientesPage() {
           )}
         </Estado>
       </section>
+      {importando && (
+        <Suspense
+          fallback={
+            <Janela
+              titulo="Importar ingredientes"
+              fechar={() => setImportando(false)}
+            >
+              <p role="status">Carregando importação…</p>
+            </Janela>
+          }
+        >
+          <ImportarIngredientes
+            fechar={() => setImportando(false)}
+            aoImportar={(quantidade) => {
+              setStatus(
+                quantidade === 1
+                  ? '1 ingrediente importado.'
+                  : `${quantidade} ingredientes importados.`,
+              );
+              setImportando(false);
+              setPagina(1);
+              setBusca('');
+              consulta.recarregar();
+            }}
+          />
+        </Suspense>
+      )}
       {edicao?.modo === 'historico' && 'ingrediente' in edicao ? (
         <Historico item={edicao.ingrediente} fechar={fechar} />
       ) : (

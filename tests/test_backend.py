@@ -2,37 +2,14 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 
 import pytest
-from conftest import SENHA_ADMIN, SENHA_OPERADOR, hashes_demo
+from conftest import SENHA_ADMIN, Sessoes, hashes_demo, login
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, update
+from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
-from precifica.models import Usuario
 from precifica.seed import semear_demonstracoes
 
 pytestmark = pytest.mark.integration
-type Sessoes = tuple[TestClient, dict[str, str], dict[str, str], dict[str, str]]
-
-
-def login(client: TestClient, email: str, senha: str) -> dict[str, str]:
-    resposta = client.post("/auth/login", json={"email": email, "senha": senha})
-    assert resposta.status_code == 200, resposta.text
-    assert resposta.json()["expiresIn"] == 3600
-    assert resposta.json()["tokenType"] == "Bearer"
-    return {"Authorization": f"Bearer {resposta.json()['accessToken']}"}
-
-
-@pytest.fixture
-def sessoes(demonstracao: tuple[TestClient, Engine]) -> Sessoes:
-    client, engine = demonstracao
-    with Session(engine) as sessao, sessao.begin():
-        sessao.execute(update(Usuario).values(precisa_trocar_senha=False))
-    return (
-        client,
-        login(client, "ADMIN@SALGADOS-DEMO.TEST", SENHA_ADMIN),
-        login(client, "operador@salgados-demo.test", SENHA_OPERADOR),
-        login(client, "admin@confeitaria-demo.test", SENHA_ADMIN),
-    )
 
 
 def test_senha_provisoria_invalida_token_antigo_e_seed_preserva_a_troca(

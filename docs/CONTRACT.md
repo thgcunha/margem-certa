@@ -18,6 +18,7 @@ Referência TypeScript no commit [`6115b3796ade2caef705b6f6bc5e467ec3233212`](ht
 | Estabelecimento | `GET /estabelecimentos/atual/indicadores`, `PATCH /estabelecimentos/atual`, `PUT /estabelecimentos/atual/configuracao` | ADMIN | 200 |
 | Ingredientes | `GET /ingredientes`, `GET /ingredientes/{id}`, `GET /ingredientes/{id}/historico` | Sessão | 200 |
 | Ingredientes | `POST /ingredientes`, `PUT /ingredientes/{id}`, `PATCH /ingredientes/{id}/preco`, `DELETE /ingredientes/{id}` | ADMIN | 201, 200, 200, 204 |
+| Ingredientes | `POST /ingredientes/importacao-csv` | ADMIN | 200 |
 | Receitas | `GET /receitas`, `GET /receitas/{id}` | Sessão | 200 |
 | Receitas | `POST /receitas`, `PUT /receitas/{id}`, `DELETE /receitas/{id}` | ADMIN | 201, 200, 204 |
 | Canais | `GET /canais`, `GET /canais/modelos`, `GET /canais/{id}` | Sessão | 200 |
@@ -26,6 +27,19 @@ Referência TypeScript no commit [`6115b3796ade2caef705b6f6bc5e467ec3233212`](ht
 | Cálculo | `POST /calculo/receitas/{receitaId}/canais/{canalId}/simulacao` | Sessão | 200 |
 | Cálculo | `PUT /calculo/receitas/{receitaId}/canais/{canalId}/preco-praticado` | ADMIN | 200 |
 | Relatórios | `GET /relatorios/precos-por-canal` | Sessão | 200 |
+
+## Importação CSV de ingredientes
+
+Envie JSON com `csv` como texto UTF-8. Com `confirmar: false` ou sem esse campo, a API devolve uma prévia. Com `confirmar: true`, valida o mesmo conteúdo e tenta gravá-lo em uma única transação.
+
+```json
+{
+  "csv": "nome;precoEmbalagem;quantidadeEmbalagem;unidadeEmbalagem\nLeite integral;5,49;1;l",
+  "confirmar": false
+}
+```
+
+A resposta 200 contém `validos` com `linha` e `ingrediente`, `erros` com `linha`, `campo` e `mensagem`, e `importados` com a quantidade efetivamente gravada. A primeira linha do arquivo é o cabeçalho. Erros no arquivo ou conflitos de nome retornam `importados: 0`. O escopo é o estabelecimento da sessão.
 
 ## Saúde, documentação e acesso público
 

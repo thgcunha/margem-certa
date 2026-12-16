@@ -11,6 +11,7 @@ from precifica.api import (
     calculo,
     canais,
     estabelecimentos,
+    importacao_ingredientes,
     ingredientes,
     receitas,
     relatorios,
@@ -56,7 +57,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_methods=["GET", "HEAD", "PUT", "PATCH", "POST", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
     )
-    for modulo in (auth, estabelecimentos, ingredientes, receitas, canais, calculo, relatorios):
+    for modulo in (
+        auth,
+        estabelecimentos,
+        ingredientes,
+        importacao_ingredientes,
+        receitas,
+        canais,
+        calculo,
+        relatorios,
+    ):
         app.include_router(modulo.router)
 
     @app.get("/health", tags=["Saúde da API"])

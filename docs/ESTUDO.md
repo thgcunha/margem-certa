@@ -21,3 +21,9 @@ Commit `aefc74a` · entrega do catálogo público em PostgreSQL e do primeiro c�
 1. [Cliente HTTP da interface](../web/src/lib/api.ts) — explique como `VITE_API_URL` define o servidor, quando a requisição leva o token Bearer e como o cliente trata uma resposta 204 e as mensagens de validação.
 2. [Rotas protegidas e troca de senha](../web/src/App.tsx) — siga o fluxo de `Protegida` até a tela de troca. Explique como o React redireciona o usuário e como o FastAPI também verifica o estado da conta em cada rota interna. [Sessão no backend](../src/precifica/api/auth.py)
 3. [Salvamento de preço praticado](../web/src/pages/Precificacao.tsx) — abra `PrecoEditavel` e acompanhe o valor digitado até o `PUT`. Mostre por que a tela consulta o cálculo novamente após o salvamento e como esse preço chega ao relatório. [Rotas de cálculo](../src/precifica/api/calculo.py)
+
+## Fase 4 · Importação CSV de ingredientes
+
+1. Siga `ler_csv` da leitura do cabeçalho até `CriarIngrediente`. Explique como a linha original é preservada e como o formulário e o CSV compartilham as regras de preço, quantidade e unidade. [Leitura do CSV](../src/precifica/api/importacao_ingredientes.py#L68)
+2. Em `importar_ingredientes`, mostre como a consulta de nomes usa o estabelecimento da sessão e por que a transação é revertida se surgir um conflito durante a gravação. [Gravação do lote](../src/precifica/api/importacao_ingredientes.py#L159) · [Teste concorrente](../tests/test_importacao_ingredientes.py)
+3. Acompanhe o arquivo escolhido até a prévia, indique de onde vêm os erros por linha e explique por que a API valida novamente quando o usuário confirma. [Prévia e confirmação no React](../web/src/components/ImportarIngredientes.tsx)

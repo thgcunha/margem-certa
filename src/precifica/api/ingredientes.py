@@ -3,6 +3,7 @@ from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Response
+from pydantic import field_validator
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -36,6 +37,13 @@ class EditarIngrediente(Entrada):
     quantidade_embalagem: ValorPositivo
     unidade_embalagem: Unidade
 
+    @field_validator("nome")
+    @classmethod
+    def validar_nome(cls, nome: str) -> str:
+        if "\x00" in nome:
+            raise ValueError("O nome contém um caractere inválido.")
+        return nome
+
 
 class CriarIngrediente(EditarIngrediente):
     preco_embalagem: Valor
@@ -43,6 +51,16 @@ class CriarIngrediente(EditarIngrediente):
 
 class PrecoIngrediente(Entrada):
     preco_embalagem: Valor
+
+
+def dados_novo_ingrediente(entrada: CriarIngrediente) -> dict[str, Any]:
+    return {
+        "nome": entrada.nome,
+        "quantidade_embalagem": Decimal(entrada.quantidade_embalagem),
+        "unidade_embalagem": entrada.unidade_embalagem,
+        "preco_embalagem": Decimal(entrada.preco_embalagem),
+        "atualizado_em": func.clock_timestamp(),
+    }
 
 
 def ingrediente_json(ingrediente: Ingrediente) -> dict[str, Any]:
@@ -107,11 +125,7 @@ def obter_ingrediente(id: UUID, usuario: Sessao, db: Db) -> dict[str, Any]:
 def criar_ingrediente(entrada: CriarIngrediente, usuario: Admin, db: Db) -> dict[str, Any]:
     registro = Ingrediente(
         estabelecimento_id=usuario.estabelecimento_id,
-        nome=entrada.nome,
-        quantidade_embalagem=Decimal(entrada.quantidade_embalagem),
-        unidade_embalagem=entrada.unidade_embalagem,
-        preco_embalagem=Decimal(entrada.preco_embalagem),
-        atualizado_em=func.clock_timestamp(),
+        **dados_novo_ingrediente(entrada),
     )
     db.add(registro)
     db.flush()

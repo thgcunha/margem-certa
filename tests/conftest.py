@@ -6,7 +6,7 @@ from uuid import uuid4
 import pytest
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine
+from sqlalchemy import Engine, update
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 from sqlalchemy.schema import CreateSchema, DropSchema
@@ -16,10 +16,12 @@ from precifica.api.auth import gerar_hash
 from precifica.config import Settings
 from precifica.db import criar_engine
 from precifica.main import create_app
+from precifica.models import Usuario
 from precifica.seed import semear_demonstracoes
 
 SENHA_ADMIN = "Senha-provisoria-admin"
 SENHA_OPERADOR = "Senha-provisoria-operador"
+type Sessoes = tuple[TestClient, dict[str, str], dict[str, str], dict[str, str]]
 
 
 @pytest.fixture
@@ -68,3 +70,24 @@ def demonstracao(banco: tuple[TestClient, Engine]) -> tuple[TestClient, Engine]:
     with Session(engine) as sessao, sessao.begin():
         semear_demonstracoes(sessao, *hashes_demo())
     return banco
+
+
+def login(client: TestClient, email: str, senha: str) -> dict[str, str]:
+    resposta = client.post("/auth/login", json={"email": email, "senha": senha})
+    assert resposta.status_code == 200, resposta.text
+    assert resposta.json()["expiresIn"] == 3600
+    assert resposta.json()["tokenType"] == "Bearer"
+    return {"Authorization": f"Bearer {resposta.json()['accessToken']}"}
+
+
+@pytest.fixture
+def sessoes(demonstracao: tuple[TestClient, Engine]) -> Sessoes:
+    client, engine = demonstracao
+    with Session(engine) as sessao, sessao.begin():
+        sessao.execute(update(Usuario).values(precisa_trocar_senha=False))
+    return (
+        client,
+        login(client, "ADMIN@SALGADOS-DEMO.TEST", SENHA_ADMIN),
+        login(client, "operador@salgados-demo.test", SENHA_OPERADOR),
+        login(client, "admin@confeitaria-demo.test", SENHA_ADMIN),
+    )
