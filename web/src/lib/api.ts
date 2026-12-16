@@ -20,10 +20,11 @@ export class ErroApi extends Error {
   }
 }
 
-export async function api<T>(rota: string, opcoes: Opcoes = {}): Promise<T> {
+async function requisitar(rota: string, opcoes: Opcoes): Promise<Response> {
   const headers = new Headers({ Accept: 'application/json' });
   if (opcoes.token) headers.set('Authorization', `Bearer ${opcoes.token}`);
-  if (opcoes.corpo !== undefined)
+  const formulario = opcoes.corpo instanceof FormData;
+  if (opcoes.corpo !== undefined && !formulario)
     headers.set('Content-Type', 'application/json');
 
   let resposta: Response;
@@ -31,7 +32,9 @@ export async function api<T>(rota: string, opcoes: Opcoes = {}): Promise<T> {
     resposta = await fetch(origem + rota, {
       method: opcoes.metodo ?? 'GET',
       body:
-        opcoes.corpo === undefined ? undefined : JSON.stringify(opcoes.corpo),
+        opcoes.corpo instanceof FormData
+          ? opcoes.corpo
+          : JSON.stringify(opcoes.corpo),
       headers,
       signal: opcoes.signal,
     });
@@ -62,7 +65,28 @@ export async function api<T>(rota: string, opcoes: Opcoes = {}): Promise<T> {
     );
   }
 
+  return resposta;
+}
+
+export async function api<T>(rota: string, opcoes: Opcoes = {}): Promise<T> {
+  const resposta = await requisitar(rota, opcoes);
   return (resposta.status === 204 ? undefined : await resposta.json()) as T;
+}
+
+export async function baixarArquivo(
+  rota: string,
+  nome: string,
+  token?: string,
+) {
+  const resposta = await requisitar(rota, { token });
+  const url = URL.createObjectURL(await resposta.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nome;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export async function listarTodos<T>(

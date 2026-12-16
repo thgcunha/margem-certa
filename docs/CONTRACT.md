@@ -18,7 +18,9 @@ Referência TypeScript no commit [`6115b3796ade2caef705b6f6bc5e467ec3233212`](ht
 | Estabelecimento | `GET /estabelecimentos/atual/indicadores`, `PATCH /estabelecimentos/atual`, `PUT /estabelecimentos/atual/configuracao` | ADMIN | 200 |
 | Ingredientes | `GET /ingredientes`, `GET /ingredientes/{id}`, `GET /ingredientes/{id}/historico` | Sessão | 200 |
 | Ingredientes | `POST /ingredientes`, `PUT /ingredientes/{id}`, `PATCH /ingredientes/{id}/preco`, `DELETE /ingredientes/{id}` | ADMIN | 201, 200, 200, 204 |
-| Ingredientes | `POST /ingredientes/importacao-csv` | ADMIN | 200 |
+| Ingredientes | `POST /ingredientes/importacao-csv`, `POST /ingredientes/importacao-xlsx` | ADMIN | 200 |
+| Importações | `POST /estabelecimentos/atual/importacoes/ingredientes` | ADMIN | 200 |
+| Importações | `POST /estabelecimentos/atual/importacoes/nfe/previa`, `POST /estabelecimentos/atual/importacoes/nfe/confirmar` | ADMIN | 200 |
 | Receitas | `GET /receitas`, `GET /receitas/{id}` | Sessão | 200 |
 | Receitas | `POST /receitas`, `PUT /receitas/{id}`, `DELETE /receitas/{id}` | ADMIN | 201, 200, 204 |
 | Canais | `GET /canais`, `GET /canais/modelos`, `GET /canais/{id}` | Sessão | 200 |
@@ -26,7 +28,7 @@ Referência TypeScript no commit [`6115b3796ade2caef705b6f6bc5e467ec3233212`](ht
 | Cálculo | `GET /calculo/receitas/{receitaId}/canais/{canalId}` | Sessão | 200 |
 | Cálculo | `POST /calculo/receitas/{receitaId}/canais/{canalId}/simulacao` | Sessão | 200 |
 | Cálculo | `PUT /calculo/receitas/{receitaId}/canais/{canalId}/preco-praticado` | ADMIN | 200 |
-| Relatórios | `GET /relatorios/precos-por-canal` | Sessão | 200 |
+| Relatórios | `GET /relatorios/precos-por-canal`, `GET /relatorios/precos-por-canal/exportar?formato=pdf\|xlsx`, `GET /relatorios/alertas-margem` | Sessão | 200 |
 
 ## Importação CSV de ingredientes
 
@@ -40,6 +42,22 @@ Envie JSON com `csv` como texto UTF-8. Com `confirmar: false` ou sem esse campo,
 ```
 
 A resposta 200 contém `validos` com `linha` e `ingrediente`, `erros` com `linha`, `campo` e `mensagem`, e `importados` com a quantidade efetivamente gravada. A primeira linha do arquivo é o cabeçalho. Erros no arquivo ou conflitos de nome retornam `importados: 0`. O escopo é o estabelecimento da sessão.
+
+## Importações XLSX e em lote
+
+Nas rotas com arquivo, envie `multipart/form-data` com `arquivo` e `confirmar`. O valor padrão `false` retorna a prévia no mesmo formato do CSV. `POST /ingredientes/importacao-xlsx` confirma o lote em uma transação apenas se todas as linhas forem válidas. `POST /estabelecimentos/atual/importacoes/ingredientes` aceita CSV ou XLSX e, na confirmação, grava as linhas válidas e devolve os erros das demais.
+
+O XLSX usa a primeira aba e as mesmas quatro colunas do CSV. Envie valores de célula e até 500 linhas de dados. O limite é de 1 MiB por arquivo e 16 MiB para a estrutura interna do XLSX.
+
+## Importação NF-e
+
+Envie JSON com `xml` em texto para `/previa`. A resposta traz `itens` da nota. Envie também `vinculos` com objetos `{ "item": 1, "ingredienteId": "<uuid>" }` para obter `alteracoes` com os preços atual e proposto. Um vínculo por item e ingrediente evita ambiguidades. As unidades comerciais aceitas são `g`, `kg`, `ml`, `l` e `un`, respeitando a compatibilidade com a embalagem.
+
+Para confirmar em `/confirmar`, envie o mesmo XML e inclua `precoAnterior` e `precoNovo` como strings decimais em cada vínculo. A API confere os valores e grava os preços, o histórico e os alertas na mesma transação, retornando `atualizados` e `alertas`. Se os valores da prévia divergirem dos recalculados, a API retorna 409. A importação usa até 1 MiB de XML e 500 itens por nota.
+
+## Exportação e alertas
+
+O download retorna `application/pdf` ou `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` e usa as mesmas receitas, canais ativos e valores do relatório JSON. `GET /relatorios/alertas-margem` devolve até 50 alertas recentes do estabelecimento. Cada alerta registra a receita, o canal, os ingredientes alterados, as margens anterior e atual, a meta e o horário da alteração. O evento ocorre quando a margem anterior é igual ou superior à meta e a nova margem fica abaixo dela.
 
 ## Saúde, documentação e acesso público
 

@@ -1,11 +1,10 @@
-from collections import defaultdict
 from decimal import Decimal
 from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Response
 from pydantic import Field, field_validator
-from sqlalchemy import and_, delete, func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from precifica.api.auth import Admin, Sessao
@@ -22,16 +21,13 @@ from precifica.api.http import (
 from precifica.api.ingredientes import ingrediente_json
 from precifica.db import Db
 from precifica.domain.custos import (
-    CustoReceita,
-    InsumoReceita,
     Unidade,
-    custo_receita,
     decimal_texto,
 )
 from precifica.models import Ingrediente, ItemReceita, Receita
+from precifica.receitas import IngredientesReceita, custo_da_receita, itens_por_receita
 
 router = APIRouter(prefix="/receitas", tags=["Receitas"])
-type IngredientesReceita = list[tuple[ItemReceita, Ingrediente]]
 
 
 class EntradaItem(Entrada):
@@ -81,55 +77,6 @@ def buscar_receita(
     if registro is None:
         raise nao_encontrado(erro)
     return registro
-
-
-def itens_por_receita(
-    db: Session, estabelecimento: UUID, ids: list[UUID]
-) -> dict[UUID, IngredientesReceita]:
-    grupos: dict[UUID, IngredientesReceita] = defaultdict(list)
-    if not ids:
-        return grupos
-    consulta = (
-        select(ItemReceita, Ingrediente)
-        .join(
-            Ingrediente,
-            and_(
-                Ingrediente.id == ItemReceita.ingrediente_id,
-                Ingrediente.estabelecimento_id == ItemReceita.estabelecimento_id,
-            ),
-        )
-        .where(ItemReceita.estabelecimento_id == estabelecimento, ItemReceita.receita_id.in_(ids))
-        .order_by(ItemReceita.ingrediente_id)
-    )
-    for item, ingrediente in db.execute(consulta):
-        grupos[item.receita_id].append((item, ingrediente))
-    return grupos
-
-
-def custo_da_receita(
-    receita: Receita,
-    itens: IngredientesReceita,
-    ajuste: tuple[UUID, Decimal] | None = None,
-) -> CustoReceita:
-    insumos = [
-        InsumoReceita(
-            ajuste[1] if ajuste and ajuste[0] == ingrediente.id else ingrediente.preco_embalagem,
-            ingrediente.quantidade_embalagem,
-            ingrediente.unidade_embalagem,
-            item.quantidade_usada,
-            item.unidade_usada,
-            item.fator_correcao,
-        )
-        for item, ingrediente in itens
-    ]
-    return custo_receita(
-        insumos,
-        receita.rendimento_teorico,
-        perda=receita.percentual_perda,
-        embalagem=receita.custo_embalagem,
-        energia=receita.custo_gas_energia,
-        mao_de_obra=receita.custo_mao_de_obra,
-    )
 
 
 def receita_json(receita: Receita, itens: IngredientesReceita) -> dict[str, Any]:

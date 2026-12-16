@@ -12,7 +12,7 @@ from precifica.api.auth import Admin, Sessao
 from precifica.api.canais import buscar_canal, canal_json, taxas_canal
 from precifica.api.estabelecimentos import buscar_configuracao, estabelecimento_por_id
 from precifica.api.http import Entrada, Percentual, PrecoPositivo, Valor, data_json, nao_encontrado
-from precifica.api.receitas import buscar_receita, custo_da_receita, itens_por_receita
+from precifica.api.receitas import buscar_receita
 from precifica.db import Db
 from precifica.domain.custos import casas_decimais, decimal_texto, soma_percentuais
 from precifica.domain.erros import MargemContribuicaoInvalidaError
@@ -23,6 +23,7 @@ from precifica.domain.precificacao import (
     proporcao_despesas,
 )
 from precifica.models import PrecoPraticado, RegistroPrecoSalvo
+from precifica.receitas import custo_da_receita, itens_por_receita
 
 router = APIRouter(
     prefix="/calculo/receitas/{receitaId}/canais/{canalId}", tags=["Cálculo e preços"]
@@ -76,7 +77,7 @@ def calcular(
     custo = custo_da_receita(
         receita,
         itens,
-        (ajuste.id, Decimal(ajuste.preco_embalagem)) if ajuste else None,
+        {ajuste.id: Decimal(ajuste.preco_embalagem)} if ajuste else None,
     )
     comissao, pagamento, entrega = taxas_canal(canal)
     margem_alvo = decimal_texto(configuracao.percentual_margem_alvo)

@@ -17,13 +17,16 @@ import { LoginPage } from './pages/Login';
 import { PrecificacaoPage } from './pages/Precificacao';
 import { PrivacidadePage } from './pages/Privacidade';
 import { ReceitasPage } from './pages/Receitas';
-import { RelatoriosPage } from './pages/Relatorios';
 import { TrocaSenhaPage } from './pages/TrocaSenha';
 import { VisaoGeralPage } from './pages/VisaoGeral';
 
 const ConfiguracoesPage = lazy(async () => {
   const pagina = await import('./pages/Configuracoes');
   return { default: pagina.ConfiguracoesPage };
+});
+const RelatoriosPage = lazy(async () => {
+  const pagina = await import('./pages/Relatorios');
+  return { default: pagina.RelatoriosPage };
 });
 
 function Protegida() {
@@ -64,7 +67,20 @@ export function App() {
             <Route path="/precificacao" element={<EntradaPrecificacao />}>
               <Route index element={<PrecificacaoPage />} />
             </Route>
-            <Route path="/relatorios" element={<RelatoriosPage />} />
+            <Route
+              path="/relatorios"
+              element={
+                <Suspense
+                  fallback={
+                    <p className="estado" role="status">
+                      Carregando relatórios…
+                    </p>
+                  }
+                >
+                  <RelatoriosPage />
+                </Suspense>
+              }
+            />
             <Route
               path="/configuracoes"
               element={

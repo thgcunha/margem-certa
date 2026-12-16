@@ -24,6 +24,14 @@ Commit `aefc74a` · entrega do catálogo público em PostgreSQL e do primeiro c�
 
 ## Fase 4 · Importação CSV de ingredientes
 
-1. Siga `ler_csv` da leitura do cabeçalho até `CriarIngrediente`. Explique como a linha original é preservada e como o formulário e o CSV compartilham as regras de preço, quantidade e unidade. [Leitura do CSV](../src/precifica/api/importacao_ingredientes.py#L68)
-2. Em `importar_ingredientes`, mostre como a consulta de nomes usa o estabelecimento da sessão e por que a transação é revertida se surgir um conflito durante a gravação. [Gravação do lote](../src/precifica/api/importacao_ingredientes.py#L159) · [Teste concorrente](../tests/test_importacao_ingredientes.py)
+1. Siga `ler_csv` da leitura do cabeçalho até `CriarIngrediente`. Explique como a linha original é preservada e como o formulário e o CSV compartilham as regras de preço, quantidade e unidade. [Leitura do CSV](../src/precifica/api/importacao_ingredientes.py)
+2. Em `gravar_ingredientes`, mostre como a consulta de nomes usa o estabelecimento da sessão e por que a transação do CSV do painel é revertida se surgir um conflito durante a gravação. [Gravação do lote](../src/precifica/api/importacao_ingredientes.py) · [Teste concorrente](../tests/test_importacao_ingredientes.py)
 3. Acompanhe o arquivo escolhido até a prévia, indique de onde vêm os erros por linha e explique por que a API valida novamente quando o usuário confirma. [Prévia e confirmação no React](../web/src/components/ImportarIngredientes.tsx)
+
+## Fase 5 · Automação de compras e relatórios
+
+Para reproduzir a fase no PowerShell, aplique `uv run --locked alembic upgrade head` e rode `uv run --locked pytest tests/test_automacoes.py` com `DATABASE_TEST_URL` configurada. O aceite cobre a prévia do XLSX com erros por linha, a confirmação de preços da NF-e com detecção de prévia desatualizada, a gravação do alerta ao cruzar a meta e a correspondência entre relatório e download. O comando de recálculo deve contar os alertas do dia para o estabelecimento selecionado. [Comandos para importar e recalcular](../README.md#compras-relatórios-e-alertas-de-margem)
+
+1. Siga uma célula numérica de `ler_xlsx` até a validação compartilhada com o CSV. Explique como a importação preserva o número da linha e como a API e o CLI reaproveitam a gravação. [Leitura das planilhas](../src/precifica/api/importacao_planilhas.py) · [CLI de importação](../src/precifica/importar_ingredientes.py)
+2. Use uma compra de 2,5 kg por R$ 250 para calcular o preço equivalente de uma embalagem de 5 kg. Em `confirmar` e `mudar_precos`, mostre como um preço alterado após a prévia invalida a confirmação e por que o histórico e o alerta são gravados juntos. [Confirmação da NF-e](../src/precifica/api/importacao_nfe.py) · [Histórico e alertas](../src/precifica/precos_ingredientes.py) · [Teste de integração](../tests/test_automacoes.py)
+3. Siga `gerar_relatorio` até o PDF, a planilha e o resumo diário. Explique como o serviço evita repetir a regra de margem, por que o Excel recebe números e como `argparse` permite executar o recálculo pelo agendador do sistema. [Consulta e cálculo](../src/precifica/relatorios.py) · [Exportação](../src/precifica/exportacao_relatorios.py) · [Recálculo diário](../src/precifica/recalcular.py)

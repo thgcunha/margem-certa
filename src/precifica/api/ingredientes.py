@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from precifica.api.auth import Admin, Sessao
+from precifica.api.estabelecimentos import estabelecimento_por_id
 from precifica.api.http import (
     Entrada,
     ErroHTTP,
@@ -28,6 +29,7 @@ from precifica.domain.custos import (
     decimal_texto,
 )
 from precifica.models import HistoricoPrecoIngrediente, Ingrediente, ItemReceita
+from precifica.precos_ingredientes import mudar_precos
 
 router = APIRouter(prefix="/ingredientes", tags=["Ingredientes"])
 
@@ -160,19 +162,10 @@ def atualizar_preco(
     usuario: Admin,
     db: Db,
 ) -> dict[str, Any]:
-    # A segunda atualização espera a primeira terminar e lê seu preço como valor anterior.
+    # Preços de ingredientes da mesma receita precisam usar a última margem já registrada.
+    estabelecimento_por_id(db, usuario.estabelecimento_id, bloquear=True)
     registro = buscar_ingrediente(db, usuario.estabelecimento_id, id, bloquear=True)
-    novo_preco = Decimal(entrada.preco_embalagem)
-    if registro.preco_embalagem != novo_preco:
-        db.add(
-            HistoricoPrecoIngrediente(
-                ingrediente_id=id,
-                preco_anterior=registro.preco_embalagem,
-                preco_novo=novo_preco,
-            )
-        )
-        registro.preco_embalagem = novo_preco
-        db.flush()
+    mudar_precos(db, usuario.estabelecimento_id, [(registro, Decimal(entrada.preco_embalagem))])
     corpo = ingrediente_json(registro)
     db.commit()
     return corpo

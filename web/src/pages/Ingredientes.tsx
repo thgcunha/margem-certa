@@ -29,6 +29,10 @@ const ImportarIngredientes = lazy(async () => {
   const componente = await import('../components/ImportarIngredientes');
   return { default: componente.ImportarIngredientes };
 });
+const ImportarNfe = lazy(async () => {
+  const componente = await import('../components/ImportarNfe');
+  return { default: componente.ImportarNfe };
+});
 
 type Edicao =
   | { modo: 'criar' }
@@ -195,12 +199,21 @@ export function IngredientesPage() {
   const [busca, setBusca] = useState('');
   const [pagina, setPagina] = useState(1);
   const [edicao, setEdicao] = useState<Edicao | null>(null);
-  const [importando, setImportando] = useState(false);
+  const [importando, setImportando] = useState<'csv' | 'xlsx' | 'nfe' | null>(
+    null,
+  );
   const [status, setStatus] = useState('');
   const consulta = useConsulta<Pagina<Ingrediente>>(
     rotaPaginada('/ingredientes', pagina, busca),
   );
   const fechar = () => setEdicao(null);
+  function importacaoConcluida(mensagem: string) {
+    setStatus(mensagem);
+    setImportando(null);
+    setPagina(1);
+    setBusca('');
+    consulta.recarregar();
+  }
   const salvar = () => {
     if (
       edicao?.modo === 'excluir' &&
@@ -227,9 +240,21 @@ export function IngredientesPage() {
             <div className="acoes-cenarios">
               <button
                 className="botao botao-sec"
-                onClick={() => setImportando(true)}
+                onClick={() => setImportando('csv')}
               >
                 <Upload size={17} aria-hidden="true" /> Importar CSV
+              </button>
+              <button
+                className="botao botao-sec"
+                onClick={() => setImportando('xlsx')}
+              >
+                Importar XLSX
+              </button>
+              <button
+                className="botao botao-sec"
+                onClick={() => setImportando('nfe')}
+              >
+                Importar NF-e
               </button>
               <button
                 className="botao"
@@ -387,26 +412,30 @@ export function IngredientesPage() {
           fallback={
             <Janela
               titulo="Importar ingredientes"
-              fechar={() => setImportando(false)}
+              fechar={() => setImportando(null)}
             >
               <p role="status">Carregando importação…</p>
             </Janela>
           }
         >
-          <ImportarIngredientes
-            fechar={() => setImportando(false)}
-            aoImportar={(quantidade) => {
-              setStatus(
-                quantidade === 1
-                  ? '1 ingrediente importado.'
-                  : `${quantidade} ingredientes importados.`,
-              );
-              setImportando(false);
-              setPagina(1);
-              setBusca('');
-              consulta.recarregar();
-            }}
-          />
+          {importando === 'nfe' ? (
+            <ImportarNfe
+              fechar={() => setImportando(null)}
+              aoImportar={importacaoConcluida}
+            />
+          ) : (
+            <ImportarIngredientes
+              formato={importando}
+              fechar={() => setImportando(null)}
+              aoImportar={(quantidade) =>
+                importacaoConcluida(
+                  quantidade === 1
+                    ? '1 ingrediente importado.'
+                    : `${quantidade} ingredientes importados.`,
+                )
+              }
+            />
+          )}
         </Suspense>
       )}
       {edicao?.modo === 'historico' && 'ingrediente' in edicao ? (

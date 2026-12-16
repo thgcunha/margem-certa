@@ -12,6 +12,7 @@ from sqlalchemy import (
     Index,
     Numeric,
     String,
+    Text,
     UniqueConstraint,
     func,
     text,
@@ -287,4 +288,25 @@ class RegistroPrecoSalvo(Base):
     )
     registrado_em: Mapped[datetime] = mapped_column(
         TIMESTAMP(timezone=True, precision=3), server_default=func.now()
+    )
+
+
+class AlertaMargem(Base):
+    __tablename__ = "alertas_margem"
+    __table_args__ = (
+        Index("ix_alertas_margem_estabelecimento_data", "estabelecimento_id", "registrado_em"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    estabelecimento_id: Mapped[UUID] = mapped_column(
+        ForeignKey("estabelecimentos.id", ondelete="CASCADE")
+    )
+    receita: Mapped[str] = mapped_column(String(120))
+    canal: Mapped[str] = mapped_column(String(120))
+    ingrediente: Mapped[str] = mapped_column(Text)
+    margem_anterior: Mapped[Decimal] = mapped_column(Numeric())
+    margem_atual: Mapped[Decimal] = mapped_column(Numeric())
+    meta: Mapped[Decimal] = mapped_column(Numeric(8, 6))
+    registrado_em: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True, precision=3), server_default=func.clock_timestamp()
     )

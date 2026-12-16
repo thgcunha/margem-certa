@@ -49,6 +49,22 @@ Entre como administrador e abra **Ingredientes → Importar CSV**. Baixe o model
 
 Use UTF-8, até 500 ingredientes e até 1 MiB por arquivo. O cabeçalho aceita as quatro colunas do modelo em qualquer ordem. Separe as colunas com ponto e vírgula ou vírgula. Valores como `23,50` precisam de aspas quando o separador também for vírgula. Use `g`, `kg`, `ml`, `l` ou `un` para a unidade. Nomes repetidos no arquivo ou já cadastrados no estabelecimento impedem a confirmação. [Modelo CSV](web/public/modelo-ingredientes.csv)
 
+## Compras, relatórios e alertas de margem
+
+- Em **Ingredientes → Importar XLSX**, use as quatro colunas do modelo CSV na primeira aba. Preencha com valores de célula, com até 500 linhas de dados e 1 MiB por arquivo. Revise a prévia antes de confirmar o lote.
+- Em **Ingredientes → Importar NF-e**, selecione um XML em UTF-8, associe os itens aos ingredientes e clique em **Revisar preços**. O preço proposto usa `vProd / qCom` convertido de `uCom` para a quantidade da embalagem cadastrada. O valor de origem é o valor bruto dos produtos. A atualização e o histórico são gravados após a confirmação. [Manual de Orientação do Contribuinte da NF-e](https://www.nfe.fazenda.gov.br/portal/exibirArquivo.aspx?conteudo=HO2V+vzhFBk%3D#page=161)
+- Em **Relatórios**, baixe a tabela de preços por canal em PDF ou Excel. Os alertas mostram quando um aumento de custo ou uma atualização de preços em lote leva a margem real de uma receita de pelo menos sua meta para abaixo dela. A comparação usa o preço praticado de cada canal ativo.
+
+No PowerShell, aplique a migração e teste os comandos com o estabelecimento fictício.
+
+```powershell
+uv run --locked alembic upgrade head
+uv run --locked python -m precifica.importar_ingredientes web/public/modelo-ingredientes.csv --estabelecimento salgados-demo
+uv run --locked python -m precifica.recalcular --estabelecimento salgados-demo
+```
+
+O comando de importação aceita CSV ou XLSX. Acrescente `--confirmar` para gravar as linhas válidas. Se houver erros de linha, confira a saída e o código de saída `1`, mesmo quando parte do lote tiver sido gravada. O recálculo usa os preços atuais, gera um resumo JSON por canal e conta os alertas do dia no fuso `America/Sao_Paulo`. O resumo pode ser capturado pelo Agendador de Tarefas do Windows ou pelo `cron`. [Contrato HTTP](docs/CONTRACT.md)
+
 Para parar o banco e preservar seus dados, use `docker compose stop`.
 
 | Variável | Uso |

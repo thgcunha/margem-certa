@@ -8,6 +8,7 @@ import {
 import {
   Cabecalho,
   CabecalhoSecao,
+  Erro,
   Estado,
   Metrica,
   Tabela,
@@ -17,12 +18,27 @@ import {
   resumoRelatorio,
   SituacaoMargem,
 } from '../components/Rentabilidade';
+import { useAcao } from '../hooks/useAcao';
 import { useConsulta } from '../hooks/useConsulta';
+import { baixarArquivo } from '../lib/api';
 import { moeda, percentual } from '../lib/formatos';
 import type { Relatorio } from '../types';
 
+interface AlertaMargem {
+  id: number;
+  receita: string;
+  canal: string;
+  ingrediente: string;
+  margemAnterior: string;
+  margemAtual: string;
+  meta: string;
+  registradoEm: string;
+}
+
 export function RelatoriosPage() {
   const consulta = useConsulta<Relatorio>('/relatorios/precos-por-canal');
+  const alertas = useConsulta<AlertaMargem[]>('/relatorios/alertas-margem');
+  const exportacao = useAcao();
   const dados = consulta.dados;
   const resumo = dados && resumoRelatorio(dados);
   const comMargem =
@@ -42,7 +58,31 @@ export function RelatoriosPage() {
       <Cabecalho
         titulo="Relatórios"
         descricao="Acompanhe a margem dos preços praticados e compare os canais de venda."
+        acao={
+          <div className="acoes-cenarios">
+            {(['pdf', 'xlsx'] as const).map((formato) => (
+              <button
+                className="botao botao-sec"
+                type="button"
+                key={formato}
+                disabled={!dados || exportacao.ocupado}
+                onClick={() =>
+                  void exportacao.executar((token) =>
+                    baixarArquivo(
+                      `/relatorios/precos-por-canal/exportar?formato=${formato}`,
+                      `precos-por-canal.${formato}`,
+                      token,
+                    ),
+                  )
+                }
+              >
+                {formato === 'pdf' ? 'Baixar PDF' : 'Baixar Excel'}
+              </button>
+            ))}
+          </div>
+        }
       />
+      <Erro mensagem={exportacao.erro} />
       <Estado
         carregando={consulta.carregando}
         erro={consulta.erro}
@@ -192,6 +232,50 @@ export function RelatoriosPage() {
           </>
         )}
       </Estado>
+      <section className="painel painel-interno">
+        <CabecalhoSecao titulo="Quedas de margem após alterações de ingredientes" />
+        <Estado
+          carregando={alertas.carregando}
+          erro={alertas.erro}
+          tentar={alertas.recarregar}
+          vazio={
+            alertas.dados?.length === 0
+              ? 'Nenhuma queda abaixo da meta registrada.'
+              : undefined
+          }
+        >
+          {!!alertas.dados?.length && (
+            <Tabela titulo="Quedas de margem">
+              <thead>
+                <tr>
+                  <th scope="col">Receita e canal</th>
+                  <th scope="col">Ingredientes</th>
+                  <th scope="col">Margem anterior</th>
+                  <th scope="col">Margem atual</th>
+                  <th scope="col">Meta</th>
+                  <th scope="col">Registrado em</th>
+                </tr>
+              </thead>
+              <tbody>
+                {alertas.dados.map((alerta) => (
+                  <tr key={alerta.id}>
+                    <th scope="row">
+                      {alerta.receita} · {alerta.canal}
+                    </th>
+                    <td>{alerta.ingrediente}</td>
+                    <td>{percentual(alerta.margemAnterior)}</td>
+                    <td>{percentual(alerta.margemAtual)}</td>
+                    <td>{percentual(alerta.meta)}</td>
+                    <td>
+                      {new Date(alerta.registradoEm).toLocaleString('pt-BR')}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </Tabela>
+          )}
+        </Estado>
+      </section>
     </>
   );
 }

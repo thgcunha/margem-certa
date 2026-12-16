@@ -1,11 +1,14 @@
 import csv
+from collections.abc import Iterable
 from io import StringIO
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field, StrictBool, StrictStr, ValidationError
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
 
 from precifica.api.auth import Admin
 from precifica.api.http import Entrada
@@ -83,60 +86,70 @@ def ler_csv(conteudo: str) -> ResultadoImportacao:
     separador, colunas = cabecalho
     leitor = csv.reader(StringIO(conteudo, newline=""), delimiter=separador, strict=True)
     next(leitor)
+
+    def linhas() -> Iterable[tuple[int, list[str] | str]]:
+        proxima_linha = leitor.line_num + 1
+        try:
+            for valores in leitor:
+                numero = proxima_linha
+                proxima_linha = leitor.line_num + 1
+                yield numero, valores
+        except csv.Error:
+            yield proxima_linha, "Confira as aspas e o tamanho dos campos."
+
+    return validar_linhas(colunas, linhas())
+
+
+def validar_linhas(
+    colunas: list[str], linhas: Iterable[tuple[int, list[str] | str]]
+) -> ResultadoImportacao:
     resultado = ResultadoImportacao()
     vistos: dict[str, int] = {}
     total = 0
-    proxima_linha = leitor.line_num + 1
-    try:
-        for valores in leitor:
-            numero = proxima_linha
-            proxima_linha = leitor.line_num + 1
-            if not valores or (len(valores) == 1 and not valores[0].strip()):
-                continue
-            total += 1
-            if total > LIMITE_LINHAS:
+    for numero, valores in linhas:
+        if isinstance(valores, str):
+            resultado.erros.append(ErroLinha(linha=numero, mensagem=valores))
+            continue
+        if not valores or (len(valores) == 1 and not valores[0].strip()):
+            continue
+        total += 1
+        if total > LIMITE_LINHAS:
+            resultado.erros.append(
+                ErroLinha(
+                    linha=numero, mensagem=f"Use até {LIMITE_LINHAS} ingredientes por arquivo."
+                )
+            )
+            break
+        if len(valores) != len(colunas):
+            resultado.erros.append(ErroLinha(linha=numero, mensagem="A linha deve ter 4 colunas."))
+            continue
+        dados = dict(zip(colunas, (valor.strip() for valor in valores), strict=True))
+        for campo in ("precoEmbalagem", "quantidadeEmbalagem"):
+            dados[campo] = dados[campo].replace(",", ".")
+        dados["unidadeEmbalagem"] = dados["unidadeEmbalagem"].lower()
+        try:
+            ingrediente = CriarIngrediente.model_validate(dados)
+        except ValidationError as erro:
+            for detalhe in erro.errors(include_input=False, include_url=False):
+                campo = str(detalhe["loc"][0])
                 resultado.erros.append(
                     ErroLinha(
-                        linha=numero, mensagem=f"Use até {LIMITE_LINHAS} ingredientes por arquivo."
+                        linha=numero,
+                        campo=campo,
+                        mensagem=mensagem_validacao(campo, detalhe["msg"]),
                     )
                 )
-                break
-            if len(valores) != len(colunas):
-                resultado.erros.append(
-                    ErroLinha(linha=numero, mensagem="A linha deve ter 4 colunas.")
+            continue
+        anterior = vistos.get(ingrediente.nome)
+        if anterior is not None:
+            resultado.erros.append(
+                ErroLinha(
+                    linha=numero, campo="nome", mensagem=f"Nome repetido na linha {anterior}."
                 )
-                continue
-            dados = dict(zip(colunas, (valor.strip() for valor in valores), strict=True))
-            for campo in ("precoEmbalagem", "quantidadeEmbalagem"):
-                dados[campo] = dados[campo].replace(",", ".")
-            dados["unidadeEmbalagem"] = dados["unidadeEmbalagem"].lower()
-            try:
-                ingrediente = CriarIngrediente.model_validate(dados)
-            except ValidationError as erro:
-                for detalhe in erro.errors(include_input=False, include_url=False):
-                    campo = str(detalhe["loc"][0])
-                    resultado.erros.append(
-                        ErroLinha(
-                            linha=numero,
-                            campo=campo,
-                            mensagem=mensagem_validacao(campo, detalhe["msg"]),
-                        )
-                    )
-                continue
-            anterior = vistos.get(ingrediente.nome)
-            if anterior is not None:
-                resultado.erros.append(
-                    ErroLinha(
-                        linha=numero, campo="nome", mensagem=f"Nome repetido na linha {anterior}."
-                    )
-                )
-                continue
-            vistos[ingrediente.nome] = numero
-            resultado.validos.append(LinhaIngrediente(linha=numero, ingrediente=ingrediente))
-    except csv.Error:
-        resultado.erros.append(
-            ErroLinha(linha=proxima_linha, mensagem="Confira as aspas e o tamanho dos campos.")
-        )
+            )
+            continue
+        vistos[ingrediente.nome] = numero
+        resultado.validos.append(LinhaIngrediente(linha=numero, ingrediente=ingrediente))
     if not total and not resultado.erros:
         resultado.erros.append(ErroLinha(linha=2, mensagem="Inclua pelo menos um ingrediente."))
     return resultado
@@ -159,10 +172,21 @@ def remover_conflitos(resultado: ResultadoImportacao, nomes_existentes: set[str]
 def importar_ingredientes(
     entrada: EntradaImportacao, usuario: Admin, db: Db
 ) -> ResultadoImportacao:
-    resultado = ler_csv(entrada.csv)
+    return gravar_ingredientes(
+        db, usuario.estabelecimento_id, ler_csv(entrada.csv), confirmar=entrada.confirmar
+    )
+
+
+def gravar_ingredientes(
+    db: Session,
+    estabelecimento: UUID,
+    resultado: ResultadoImportacao,
+    *,
+    confirmar: bool,
+    parcial: bool = False,
+) -> ResultadoImportacao:
     if not resultado.validos:
         return resultado
-    estabelecimento = usuario.estabelecimento_id
     nomes = {linha.ingrediente.nome for linha in resultado.validos}
     existentes = set(
         db.scalars(
@@ -172,8 +196,9 @@ def importar_ingredientes(
         )
     )
     remover_conflitos(resultado, existentes)
-    if not entrada.confirmar or resultado.erros:
+    if not confirmar or not resultado.validos or (resultado.erros and not parcial):
         return resultado
+    nomes = {linha.ingrediente.nome for linha in resultado.validos}
 
     valores = [
         {
@@ -190,11 +215,11 @@ def importar_ingredientes(
             .returning(Ingrediente.nome)
         )
     )
-    if criados != nomes:
+    if criados != nomes and not parcial:
         # Um cadastro concorrente pode ocupar um nome depois da consulta inicial.
         db.rollback()
-        remover_conflitos(resultado, nomes - criados)
     else:
         db.commit()
         resultado.importados = len(criados)
+    remover_conflitos(resultado, nomes - criados)
     return resultado

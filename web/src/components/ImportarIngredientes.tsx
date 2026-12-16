@@ -27,8 +27,6 @@ const rotulos: Readonly<Record<string, string>> = {
 };
 
 async function lerArquivo(arquivo: File): Promise<string> {
-  if (arquivo.size > 1024 * 1024)
-    throw new Error('Escolha um CSV de até 1 MiB.');
   const dados = await arquivo.arrayBuffer();
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(dados);
@@ -38,35 +36,41 @@ async function lerArquivo(arquivo: File): Promise<string> {
 }
 
 export function ImportarIngredientes({
+  formato,
   fechar,
   aoImportar,
 }: {
+  formato: 'csv' | 'xlsx';
   fechar(): void;
   aoImportar(quantidade: number): void;
 }) {
   const [arquivo, setArquivo] = useState<File>();
-  const [previa, setPrevia] = useState<{
-    csv: string;
-    resultado: ResultadoImportacao;
-  }>();
+  const [resultado, setPrevia] = useState<ResultadoImportacao>();
   const acao = useAcao();
-  const resultado = previa?.resultado;
   const linhasComErro = new Set(resultado?.erros.map(({ linha }) => linha))
     .size;
 
   async function enviar(confirmar: boolean) {
-    const csvValidado = confirmar ? previa?.csv : undefined;
-    if (!arquivo || acao.ocupado || (confirmar && csvValidado === undefined))
-      return;
+    if (!arquivo || acao.ocupado || (confirmar && !resultado)) return;
 
     await acao.executar(async (token) => {
-      const csv = csvValidado ?? (await lerArquivo(arquivo));
+      if (arquivo.size > 1024 * 1024)
+        throw new Error('Escolha um arquivo de até 1 MiB.');
+      let corpo: unknown;
+      if (formato === 'xlsx') {
+        const formulario = new FormData();
+        formulario.set('arquivo', arquivo);
+        formulario.set('confirmar', String(confirmar));
+        corpo = formulario;
+      } else {
+        corpo = { csv: await lerArquivo(arquivo), confirmar };
+      }
       const resposta = await api<ResultadoImportacao>(
-        '/ingredientes/importacao-csv',
-        { token, metodo: 'POST', corpo: { csv, confirmar } },
+        `/ingredientes/importacao-${formato}`,
+        { token, metodo: 'POST', corpo },
       );
       if (resposta.importados > 0) aoImportar(resposta.importados);
-      else setPrevia({ csv, resultado: resposta });
+      else setPrevia(resposta);
     });
   }
 
@@ -87,16 +91,17 @@ export function ImportarIngredientes({
         }}
       >
         <p className="texto-suave">
-          Escolha um CSV em UTF-8 com até 500 ingredientes e valide as linhas
-          antes de importar.{' '}
+          {formato === 'csv'
+            ? 'Escolha um CSV em UTF-8 com até 500 ingredientes.'
+            : 'Use as colunas do modelo na primeira aba do XLSX, com até 500 linhas de dados.'}{' '}
           <a href="/modelo-ingredientes.csv" download>
             Baixar modelo CSV
           </a>
         </p>
-        <Campo titulo="Arquivo CSV">
+        <Campo titulo={`Arquivo ${formato.toUpperCase()}`}>
           <input
             type="file"
-            accept=".csv,text/csv"
+            accept={`.${formato}`}
             required
             disabled={acao.ocupado}
             onChange={(evento) => {
@@ -143,7 +148,7 @@ export function ImportarIngredientes({
             )}
           </p>
           {resultado.erros.length > 0 && (
-            <ul aria-label="Erros do CSV">
+            <ul aria-label={`Erros do ${formato.toUpperCase()}`}>
               {resultado.erros.map(({ linha, campo, mensagem }, indice) => (
                 <li key={`${linha}-${campo}-${indice}`}>
                   Linha {linha}
