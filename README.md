@@ -2,6 +2,18 @@
 
 Aplicação de precificação para pequenos negócios de alimentação. O painel React usa o FastAPI para autenticação, fichas técnicas, histórico de preços, simulações e relatórios de margem. O PostgreSQL local pode ser preenchido com dados fictícios.
 
+[![CI](https://github.com/thgcunha/margem-certa/actions/workflows/ci.yml/badge.svg)](https://github.com/thgcunha/margem-certa/actions/workflows/ci.yml)
+
+O projeto usa Python 3.12, FastAPI, Pydantic 2, SQLAlchemy 2, PostgreSQL 17, Alembic, React e TypeScript. O ambiente de desenvolvimento inclui `uv`, pytest, Ruff, mypy e GitHub Actions.
+
+## Funcionalidades
+
+- Fichas técnicas com conversão de unidades, rendimento, perdas e custo de ingredientes.
+- Preço sugerido, margem praticada, simulação e ponto de equilíbrio por canal de venda.
+- Autenticação JWT, perfis de administrador e operador e isolamento por estabelecimento.
+- Importação CSV e XLSX, prévia e atualização de compras por NF-e, histórico de preços e alertas quando a margem cai abaixo da meta.
+- Relatórios em PDF e Excel e comandos de terminal para importação e recálculo diário.
+
 ## Executar no PowerShell
 
 Com o Docker Desktop iniciado e o [uv instalado](https://docs.astral.sh/uv/getting-started/installation/), execute na raiz do projeto.
@@ -33,7 +45,7 @@ npm.cmd --prefix web ci
 npm.cmd --prefix web run dev -- --host localhost --port 5173 --strictPort
 ```
 
-Abra o painel e entre com `admin@salgados-demo.test` ou `operador@salgados-demo.test` e a senha fictícia que você definiu no seed. No primeiro acesso, troque a senha e entre de novo. Em **Precificação**, selecione **Coxinha de frango** e **iFood**, simule uma margem e, como administrador, salve um preço praticado. Consulte o resultado em **Relatórios**. [Painel](http://localhost:5173) · [Swagger UI](http://127.0.0.1:8000/docs)
+Abra o painel e entre com `admin@salgados-demo.test` ou `operador@salgados-demo.test` e a senha fictícia que você definiu no seed. No primeiro acesso, troque a senha e entre de novo. [Painel](http://localhost:5173) · [Swagger UI](http://127.0.0.1:8000/docs)
 
 O arquivo `web/.env` define `VITE_API_URL`. Se mudar o endereço do FastAPI, ajuste essa variável antes de subir ou compilar a interface. Se mudar o endereço do React, ajuste também `WEB_ORIGIN` no `.env` da API.
 
@@ -42,6 +54,19 @@ npm.cmd --prefix web run build
 ```
 
 O build gera a interface estática em `web/dist/`. As dependências são registradas em `web/package-lock.json`.
+
+## Demonstração com dados fictícios
+
+Em um banco recém-semeado, entre como administrador de `salgados-demo` e execute o fluxo abaixo.
+
+1. Em **Precificação**, selecione **Coxinha de frango** e **iFood**. O custo direto unitário é R$ 1,48, o preço sugerido é R$ 4,13 e a margem real do preço praticado de R$ 3,90 é 17,96%.
+2. Abra **Simular cenário**, informe margem desejada de 25% e calcule. O preço sugerido do cenário é R$ 4,79.
+3. Feche o cenário, informe R$ 3,50 como preço praticado e salve. A margem passa para 13,62% e o ponto de equilíbrio é de 1.498 unidades.
+4. Abra **Relatórios**, procure o iFood e confira o preço médio de R$ 3,50 e a margem média de 13,62%. Baixe o PDF e o Excel para consultar os dados.
+
+![Relatório da cozinha fictícia com preço praticado de R$ 3,50 e margem de 13,62% no iFood](docs/relatorios-demo.png)
+
+O seed também cria a `confeitaria-demo`, com receita e usuários próprios. O operador pode consultar e simular preços. A gravação é restrita ao administrador. [Testes HTTP de referência](tests/test_backend.py) · [Testes de cálculo](tests/test_dominio_paridade.py)
 
 ## Importar ingredientes por CSV
 
@@ -79,6 +104,10 @@ Para parar o banco e preservar seus dados, use `docker compose stop`.
 
 O limite de login é de oito tentativas por IP em 60 segundos, na memória de cada processo. O comando local usa o IP da conexão. Se a API rodar atrás de um proxy, configure `--proxy-headers --forwarded-allow-ips` com os IPs da infraestrutura confiável.
 
+## API com Docker
+
+O `Dockerfile` monta a aplicação com dependências fixadas pelo `uv.lock` e executa o Uvicorn com um usuário sem privilégios de root. O contêiner também inclui os comandos de migração, seed, importação e recálculo. Configure a conexão com o PostgreSQL e os segredos em execução. [Guia de operação local, backup e restauração](docs/OPERACAO.md)
+
 ## Verificar
 
 ```powershell
@@ -95,7 +124,7 @@ Remove-Item Env:DATABASE_TEST_URL
 
 Os testes de domínio e de `/health` rodam sem um servidor de banco. O GitHub Actions usa um PostgreSQL descartável.
 
-O CI também verifica o build do React e roda os testes Playwright com respostas simuladas da API. Para executá-los localmente, abra um PowerShell na raiz do projeto.
+O CI também constrói a imagem Docker da API e verifica a migração e `/health` dentro do contêiner. Em outro job, verifica o build do React e roda os testes Playwright com respostas simuladas da API. Para executá-los localmente, abra um PowerShell na raiz do projeto.
 
 ```powershell
 Push-Location web
@@ -106,4 +135,25 @@ Pop-Location
 
 ## Mesmo produto, duas stacks
 
-O NestJS usa Prisma. A versão Python usa SQLAlchemy com uma sessão por requisição e entrega ao React os campos e as escalas decimais que o painel espera. O Alembic versiona as tabelas e o pytest verifica os fluxos HTTP contra PostgreSQL. [Contrato de referência](docs/CONTRACT.md) · [Guia de estudo e entrevista](docs/ESTUDO.md)
+O projeto Python mantém o domínio de precificação da versão TypeScript e o contrato HTTP consumido pelo React. O código Python usa `snake_case` e os campos JSON mantêm a convenção esperada pelo frontend. [PrecificaAPI em TypeScript](https://github.com/thgcunha/PrecificaAPI)
+
+| Versão TypeScript | Versão Python |
+| --- | --- |
+| NestJS com controllers e serviços | FastAPI com `APIRouter`, dependências e serviços para operações compartilhadas |
+| DTOs do backend | Modelos Pydantic para entradas HTTP |
+| Prisma e suas migrações | SQLAlchemy com uma `Session` por requisição e migrações Alembic |
+| Aritmética decimal | `Decimal` na camada de domínio, com arredondamento explícito |
+| Testes de API no NestJS | pytest com testes de domínio e integração contra PostgreSQL |
+
+### Decisões técnicas
+
+- **Domínio independente.** As fórmulas e conversões em `src/precifica/domain/` recebem valores `Decimal` e podem ser testadas sem requisições HTTP ou banco.
+- **Persistência.** O SQLAlchemy usa sessões por requisição e consultas explícitas. As leituras que dependem de várias consultas usam uma visão consistente do PostgreSQL. O Alembic versiona o esquema.
+- **Isolamento e consistência.** A API resolve o estabelecimento pela sessão autenticada. Alterações de preços usam transação e bloqueio para preservar o histórico e os alertas quando há atualizações concorrentes.
+- **Automação.** A importação, os relatórios e o recálculo reaproveitam a validação e o cálculo existentes. O navegador e o terminal podem usar as mesmas operações.
+
+### Documentação
+
+- [Contrato HTTP e referência TypeScript](docs/CONTRACT.md)
+- [Guia de estudo e entrevista por fase](docs/ESTUDO.md)
+- [Operação local com Docker e PostgreSQL](docs/OPERACAO.md)

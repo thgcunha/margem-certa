@@ -40,6 +40,15 @@ jobs:
       - run: uv run --locked ruff format --check .
       - run: uv run --locked mypy
       - run: uv run --locked pytest
+      - run: docker build -t margem-certa-api:ci .
+      - name: Verificar a API em contêiner
+        env:
+          DATABASE_URL: ${{ env.DATABASE_TEST_URL }}
+        run: |
+          docker run --rm --network host -e DATABASE_URL margem-certa-api:ci alembic upgrade head
+          docker run -d --name margem-certa-api-ci --network host -e DATABASE_URL margem-certa-api:ci
+          trap 'docker rm -f margem-certa-api-ci >/dev/null' EXIT
+          curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/health
 
   verificar-web:
     runs-on: ubuntu-latest
