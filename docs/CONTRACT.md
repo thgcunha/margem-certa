@@ -23,12 +23,26 @@ Referência TypeScript no commit [`6115b3796ade2caef705b6f6bc5e467ec3233212`](ht
 | Importações | `POST /estabelecimentos/atual/importacoes/nfe/previa`, `POST /estabelecimentos/atual/importacoes/nfe/confirmar` | ADMIN | 200 |
 | Receitas | `GET /receitas`, `GET /receitas/{id}` | Sessão | 200 |
 | Receitas | `POST /receitas`, `PUT /receitas/{id}`, `DELETE /receitas/{id}` | ADMIN | 201, 200, 204 |
+| Versões | `GET /receitas/auditoria`, `GET /receitas/{id}/versoes` | Sessão | 200 |
+| Versões | `GET /receitas/{id}/versoes/{numero}`, `GET /receitas/{id}/versoes/{numero}/comparar/{outra}` | Sessão | 200 |
+| Versões | `POST /receitas/{id}/versoes/{numero}/restaurar` | ADMIN | 200 |
 | Canais | `GET /canais`, `GET /canais/modelos`, `GET /canais/{id}` | Sessão | 200 |
 | Canais | `POST /canais`, `POST /canais/modelos`, `PATCH /canais/preferencias`, `PUT /canais/{id}`, `PATCH /canais/{id}/ativo`, `DELETE /canais/{id}` | ADMIN | 201, 201, 200, 200, 200, 204 |
 | Cálculo | `GET /calculo/receitas/{receitaId}/canais/{canalId}` | Sessão | 200 |
 | Cálculo | `POST /calculo/receitas/{receitaId}/canais/{canalId}/simulacao` | Sessão | 200 |
 | Cálculo | `PUT /calculo/receitas/{receitaId}/canais/{canalId}/preco-praticado` | ADMIN | 200 |
 | Relatórios | `GET /relatorios/precos-por-canal`, `GET /relatorios/precos-por-canal/exportar?formato=pdf\|xlsx`, `GET /relatorios/alertas-margem` | Sessão | 200 |
+
+## Versionamento de fichas técnicas
+
+Cada cadastro, salvamento, restauração e exclusão de receita registra uma versão na transação da operação. As primeiras versões de receitas existentes e do seed têm `acao: "INICIAL"` e autor nulo. O histórico conserva os nomes de receita, ingrediente e autor registrados naquele momento.
+
+- `GET /receitas/auditoria` lista as alterações do estabelecimento, inclusive de receitas excluídas. A listagem de versões usa a mesma paginação das receitas e informa `versaoAtual`.
+- O detalhe de versão retorna os metadados (`numero`, `acao`, `autorId`, `autorNome`, `registradoEm`, `versaoOrigem`), `ficha` com os valores registrados e `custos` calculados a partir dessa ficha.
+- A comparação usa a primeira versão como referência e retorna `campos` com valores anterior e posterior, `itens` adicionados, removidos ou modificados, custos dos dois snapshots e `variacaoCustoDiretoUnitario`. Os cálculos preservam `Decimal` até a formatação.
+- Para restaurar, envie `{"versaoAtual": 2}` em `/receitas/{id}/versoes/1/restaurar`. O servidor confere a versão atual, valida a ficha antiga com os ingredientes cadastrados e grava a operação como uma nova versão. A resposta segue o contrato da edição de receita. Retorna 409 se o histórico mudou, um ingrediente foi excluído ou a versão selecionada já é a mais recente. Receitas excluídas podem ser consultadas no histórico, e sua restauração retorna 404.
+
+Os preços dos ingredientes e os preços praticados nos canais permanecem associados aos cadastros ativos. A restauração recupera os campos da receita e seus vínculos com ingredientes. As operações de escrita bloqueiam a ficha e o estabelecimento, de modo que edições concorrentes gerem números de versão distintos.
 
 ## Importação CSV de ingredientes
 

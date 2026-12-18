@@ -1,6 +1,6 @@
 import { Select } from '../components/ui/Select';
 import { Calculator, FileText, Plus, Trash2 } from 'lucide-react';
-import { useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Busca,
@@ -25,6 +25,11 @@ import {
   percentual,
 } from '../lib/formatos';
 import type { Ingrediente, Pagina, Receita, Unidade } from '../types';
+
+const HistoricoReceita = lazy(async () => {
+  const componente = await import('../components/HistoricoReceita');
+  return { default: componente.HistoricoReceita };
+});
 
 const unidades: Unidade[] = ['g', 'kg', 'ml', 'l', 'un'];
 const custos = [
@@ -318,6 +323,7 @@ type Edicao =
 
 export function ReceitasPage() {
   const [ficha, setFicha] = useState<Receita>();
+  const [historico, setHistorico] = useState<{ receita?: Receita }>();
   const { sessao } = useSessao();
   const admin = sessao?.usuario.perfil === 'ADMIN';
   const [busca, setBusca] = useState('');
@@ -352,14 +358,23 @@ export function ReceitasPage() {
         titulo="Receitas"
         descricao="Cadastre fichas técnicas com ingredientes, rendimento e custos de produção."
         acao={
-          admin && (
+          <div className="acoes-cenarios">
             <button
-              className="botao"
-              onClick={() => setEdicao({ modo: 'criar' })}
+              className="botao botao-sec"
+              type="button"
+              onClick={() => setHistorico({})}
             >
-              <Plus size={19} /> Nova receita
+              Auditoria
             </button>
-          )
+            {admin && (
+              <button
+                className="botao"
+                onClick={() => setEdicao({ modo: 'criar' })}
+              >
+                <Plus size={19} /> Nova receita
+              </button>
+            )}
+          </div>
         }
       />
       {status && <Sucesso mensagem={status} />}
@@ -517,8 +532,37 @@ export function ReceitasPage() {
                 ),
               )}
             </ul>
+            <button
+              className="botao botao-sec"
+              type="button"
+              onClick={() => {
+                setHistorico({ receita: ficha });
+                setFicha(undefined);
+              }}
+            >
+              Histórico de versões
+            </button>
           </div>
         </Janela>
+      )}
+      {historico && (
+        <Suspense
+          fallback={
+            <p role="status" className="estado">
+              Carregando histórico…
+            </p>
+          }
+        >
+          <HistoricoReceita
+            receita={historico.receita}
+            admin={admin}
+            fechar={() => setHistorico(undefined)}
+            aoRestaurar={() => {
+              setHistorico(undefined);
+              salvo('Ficha restaurada em uma nova versão.');
+            }}
+          />
+        </Suspense>
       )}
       {edicao?.modo === 'excluir' ? (
         <Janela titulo="Excluir receita" fechar={fechar}>

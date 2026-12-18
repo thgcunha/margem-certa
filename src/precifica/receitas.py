@@ -12,7 +12,7 @@ type IngredientesReceita = list[tuple[ItemReceita, Ingrediente]]
 
 
 def itens_por_receita(
-    db: Session, estabelecimento: UUID, ids: list[UUID]
+    db: Session, estabelecimento: UUID, ids: list[UUID], *, bloquear_ingredientes: bool = False
 ) -> dict[UUID, IngredientesReceita]:
     grupos: dict[UUID, IngredientesReceita] = defaultdict(list)
     if not ids:
@@ -29,6 +29,8 @@ def itens_por_receita(
         .where(ItemReceita.estabelecimento_id == estabelecimento, ItemReceita.receita_id.in_(ids))
         .order_by(ItemReceita.ingrediente_id)
     )
+    if bloquear_ingredientes:
+        consulta = consulta.with_for_update(read=True, of=Ingrediente)
     for item, ingrediente in db.execute(consulta):
         grupos[item.receita_id].append((item, ingrediente))
     return grupos

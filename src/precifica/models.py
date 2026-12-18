@@ -1,6 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
+from typing import Any
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
@@ -17,7 +18,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import TIMESTAMP
+from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from precifica.domain.custos import Unidade
@@ -115,6 +116,33 @@ class Receita(Base):
     custo_gas_energia: Mapped[Decimal] = mapped_column(Numeric(18, 6), server_default=text("0"))
     custo_mao_de_obra: Mapped[Decimal] = mapped_column(Numeric(18, 6), server_default=text("0"))
     publicada: Mapped[bool] = mapped_column(server_default=text("false"))
+
+
+class VersaoReceita(Base):
+    __tablename__ = "versoes_receitas"
+    __table_args__ = (
+        CheckConstraint("numero >= 1", name="ck_versoes_receitas_numero"),
+        CheckConstraint(
+            "acao IN ('INICIAL', 'CRIACAO', 'EDICAO', 'RESTAURACAO', 'EXCLUSAO')",
+            name="ck_versoes_receitas_acao",
+        ),
+        Index("ix_versoes_receitas_estabelecimento_data", "estabelecimento_id", "registrado_em"),
+    )
+
+    estabelecimento_id: Mapped[UUID] = mapped_column(
+        ForeignKey("estabelecimentos.id", ondelete="CASCADE"), primary_key=True
+    )
+    # O identificador histórico sobrevive à exclusão da ficha e de seus vínculos ativos.
+    receita_id: Mapped[UUID] = mapped_column(primary_key=True)
+    numero: Mapped[int] = mapped_column(primary_key=True)
+    acao: Mapped[str] = mapped_column(String(16))
+    autor_id: Mapped[UUID | None]
+    autor_nome: Mapped[str | None] = mapped_column(String(120))
+    versao_origem: Mapped[int | None]
+    ficha: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    registrado_em: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True, precision=6), server_default=func.clock_timestamp()
+    )
 
 
 class PrecoPraticado(Base):

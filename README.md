@@ -13,6 +13,7 @@ O projeto usa Python 3.12, FastAPI, Pydantic 2, SQLAlchemy 2, PostgreSQL 17, Ale
 - Autenticação JWT, perfis de administrador e operador e isolamento por estabelecimento.
 - Importação CSV e XLSX, prévia e atualização de compras por NF-e, histórico de preços e alertas quando a margem cai abaixo da meta.
 - Relatórios em PDF e Excel e comandos de terminal para importação e recálculo diário.
+- Histórico de versões das fichas técnicas, comparação de custos, auditoria de alterações e restauração de versões anteriores.
 
 ## Executar no PowerShell
 
@@ -90,6 +91,14 @@ uv run --locked python -m precifica.recalcular --estabelecimento salgados-demo
 
 O comando de importação aceita CSV ou XLSX. Acrescente `--confirmar` para gravar as linhas válidas. Se houver erros de linha, confira a saída e o código de saída `1`, mesmo quando parte do lote tiver sido gravada. O recálculo usa os preços atuais, gera um resumo JSON por canal e conta os alertas do dia no fuso `America/Sao_Paulo`. O resumo pode ser capturado pelo Agendador de Tarefas do Windows ou pelo `cron`. [Contrato HTTP](docs/CONTRACT.md)
 
+## Histórico de fichas técnicas
+
+Em **Receitas → Ficha técnica → Histórico de versões**, consulte os dados registrados em cada criação, edição e restauração. Altere o rendimento de uma receita, salve e compare a versão anterior com a mais recente. A comparação mostra os campos e ingredientes modificados e a variação do custo direto unitário.
+
+O PostgreSQL mantém uma cópia em JSONB dos dados da ficha, incluindo quantidade, unidade, fator de correção e preço de cada ingrediente na data da versão. O custo histórico usa esses valores registrados, mesmo que os preços atuais tenham mudado. A migração `0004` cria a primeira versão das receitas existentes.
+
+O administrador pode restaurar uma versão anterior de uma receita ativa após confirmar a operação. A restauração gera uma nova versão, usa os preços atuais dos ingredientes e preserva as versões anteriores. O botão **Auditoria** inclui o registro de exclusão das fichas e permite consultar seu histórico. [Contrato HTTP](docs/CONTRACT.md#versionamento-de-fichas-técnicas)
+
 Para parar o banco e preservar seus dados, use `docker compose stop`.
 
 | Variável | Uso |
@@ -155,5 +164,4 @@ O projeto Python mantém o domínio de precificação da versão TypeScript e o 
 ### Documentação
 
 - [Contrato HTTP e referência TypeScript](docs/CONTRACT.md)
-- [Guia de estudo e entrevista por fase](docs/ESTUDO.md)
 - [Operação local com Docker e PostgreSQL](docs/OPERACAO.md)

@@ -71,6 +71,6 @@ docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$1" -v ON_ER
 docker compose exec -T postgres rm -f $destino
 ```
 
-Para um banco novo sem alterações após o seed, a revisão deve ser `0003` e o total de ingredientes deve ser 11. Ao usar seu próprio backup, compare a revisão e os totais com os dados de origem na data em que gerou o arquivo. Preserve o banco restaurado se quiser usá-lo para validar outras consultas.
+Para um banco novo sem alterações após o seed, a revisão deve ser `0004` e o total de ingredientes deve ser 11. Ao usar seu próprio backup, compare a revisão e os totais com os dados de origem na data em que gerou o arquivo. Preserve o banco restaurado se quiser usá-lo para validar outras consultas.
 
 No exercício da Fase 6, a restauração preservou a revisão `0003`, os 11 ingredientes, 4 usuários, 2 receitas e 8 preços praticados. O recálculo executado sobre o banco restaurado recuperou o preço médio de R$ 3,50 e a margem média de 13,62% do iFood.

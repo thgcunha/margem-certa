@@ -21,6 +21,8 @@ from precifica.models import (
     Receita,
     Usuario,
 )
+from precifica.receitas import itens_por_receita
+from precifica.versionamento import registrar_versao, ultima_versao
 
 SLUG_DEMO = "salgados-demo"
 INSUMOS_SALGADOS = (
@@ -72,6 +74,7 @@ def semear_demonstracoes(sessao: Session, senha_admin_hash: str, senha_operador_
     )
     for slug, nome, receita, rendimento, balcao, ifood, insumos in demos:
         estabelecimento = _estabelecimento_demo(sessao, slug, nome)
+        sessao.get_one(Estabelecimento, estabelecimento, with_for_update=True)
         sessao.execute(
             insert(ConfiguracaoCusto)
             .values(
@@ -100,7 +103,7 @@ def semear_demonstracoes(sessao: Session, senha_admin_hash: str, senha_operador_
                 .on_conflict_do_nothing(constraint="uq_usuarios_email")
             )
         salgado = slug == SLUG_DEMO
-        sessao.execute(
+        nova_receita = sessao.scalar(
             insert(Receita)
             .values(
                 estabelecimento_id=estabelecimento,
@@ -112,6 +115,7 @@ def semear_demonstracoes(sessao: Session, senha_admin_hash: str, senha_operador_
                 custo_mao_de_obra=45 if salgado else 0,
             )
             .on_conflict_do_nothing(constraint="uq_receitas_nome")
+            .returning(Receita.id)
         )
         receita_id = sessao.scalars(
             select(Receita.id).where(
@@ -138,18 +142,21 @@ def semear_demonstracoes(sessao: Session, senha_admin_hash: str, senha_operador_
                     Ingrediente.nome == nome_insumo,
                 )
             ).one()
-            sessao.execute(
-                insert(ItemReceita)
-                .values(
-                    estabelecimento_id=estabelecimento,
-                    receita_id=receita_id,
-                    ingrediente_id=ingrediente_id,
-                    quantidade_usada=Decimal(usado),
-                    unidade_usada=unidade,
-                    fator_correcao=Decimal(fator),
+            if nova_receita is not None:
+                sessao.execute(
+                    insert(ItemReceita).values(
+                        estabelecimento_id=estabelecimento,
+                        receita_id=receita_id,
+                        ingrediente_id=ingrediente_id,
+                        quantidade_usada=Decimal(usado),
+                        unidade_usada=unidade,
+                        fator_correcao=Decimal(fator),
+                    )
                 )
-                .on_conflict_do_nothing(index_elements=["receita_id", "ingrediente_id"])
-            )
+        if not ultima_versao(sessao, estabelecimento, receita_id):
+            receita_demo = sessao.get_one(Receita, receita_id, with_for_update=True)
+            itens = itens_por_receita(sessao, estabelecimento, [receita_id])[receita_id]
+            registrar_versao(sessao, receita_demo, itens, "INICIAL")
         for indice, modelo in enumerate(MODELOS):
             ativo = indice < 4
             pagamento = "3" if modelo.modelo == "MAQUININHA" else modelo.taxa_pagamento or "0"
