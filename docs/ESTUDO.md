@@ -45,3 +45,7 @@ Nesta fase, passaram 42 testes Python, 8 testes Playwright, Ruff, mypy e o build
 1. Leia os dois estágios do Dockerfile. Explique como a imagem instala somente as dependências de execução, copia o ambiente virtual e recebe as configurações no momento em que o contêiner é iniciado. Mostre por que o processo roda com um usuário sem privilégios de root. [Dockerfile](../Dockerfile) · [Contexto de build](../.dockerignore)
 2. Em `create_app` e `obter_sessao`, acompanhe uma requisição do FastAPI até o PostgreSQL. Explique o ciclo de vida da conexão e compare a `Session` do SQLAlchemy com o acesso ao banco por Prisma na outra versão. [Aplicação FastAPI](../src/precifica/main.py) · [Sessão do banco](../src/precifica/db.py)
 3. Siga o workflow do GitHub Actions. Explique quais testes precisam de PostgreSQL, como a migração prepara o esquema e como a consulta a `/health` verifica a inicialização da imagem. Dê um exemplo numérico do relatório demonstrado no README. [CI](../.github/workflows/ci.yml) · [Teste de paridade de domínio](../tests/test_dominio_paridade.py)
+
+### Classificação do repositório
+
+O `.gitattributes` exclui `web/` das estatísticas de linguagem do GitHub para destacar o backend Python no portfólio. O README identifica a interface React em TypeScript. [Configuração](../.gitattributes) · [GitHub Linguist](https://github.com/github-linguist/linguist/blob/main/docs/overrides.md#detectable)
