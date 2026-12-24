@@ -11,7 +11,7 @@ export function TrocaSenhaPage() {
   return (
     <LayoutAcesso
       titulo="Crie sua nova senha"
-      descricao="Troque a senha provisória para liberar o acesso ao Precifica. Depois, entre novamente com a nova senha."
+      descricao="Troque a senha provisória para liberar o acesso ao Margem Certa. Depois, entre novamente com a nova senha."
     >
       <FormularioTrocaSenha provisoria />
       <button

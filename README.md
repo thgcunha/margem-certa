@@ -1,6 +1,6 @@
-# Precifica em Python
+# Margem Certa
 
-Aplicação de precificação para pequenos negócios de alimentação. O painel React usa o FastAPI para autenticação, fichas técnicas, histórico de preços, simulações e relatórios de margem. O PostgreSQL local pode ser preenchido com dados fictícios.
+O Margem Certa ajuda pequenos negócios de alimentação a calcular o custo de cada receita, sugerir preços por canal de venda e acompanhar a margem dos preços praticados. A API em Python e FastAPI atende ao painel React e usa PostgreSQL. Para testar o sistema localmente, use os dados fictícios do seed.
 
 [![CI](https://github.com/thgcunha/margem-certa/actions/workflows/ci.yml/badge.svg)](https://github.com/thgcunha/margem-certa/actions/workflows/ci.yml)
 

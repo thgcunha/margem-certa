@@ -40,7 +40,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             engine.dispose()
 
     app = FastAPI(
-        title="PrecificaAPI",
+        title="Margem Certa",
         version="0.1.0",
         lifespan=lifespan,
         docs_url="/docs" if configuracao.publicar_swagger else None,

@@ -5,6 +5,7 @@
 .local-tools/
 backups/
 /docs/ESTUDO.md
+/docs/LINKEDIN.md
 __pycache__/
 .pytest_cache/
 .ruff_cache/

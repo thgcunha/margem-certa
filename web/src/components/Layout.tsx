@@ -74,7 +74,7 @@ export function Layout() {
       <a className="pular" href="#conteudo">
         Ir para o conteúdo
       </a>
-      <aside className="sidebar" aria-label="Navegação do Precifica">
+      <aside className="sidebar" aria-label="Navegação do Margem Certa">
         <Link to="/" className="link-marca">
           <Marca />
         </Link>

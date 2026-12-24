@@ -129,6 +129,9 @@
   .marca-ponto {
     color: var(--marca);
   }
+  .sidebar .marca {
+    font-size: 21px;
+  }
   .sidebar .marca-icone {
     background: var(--acento);
     color: var(--escuro);

@@ -29,7 +29,7 @@ export function Marca() {
         <CookingPot size={20} />
       </span>
       <span>
-        Precifica<span className="marca-ponto">.</span>
+        Margem Certa<span className="marca-ponto">.</span>
       </span>
     </div>
   );

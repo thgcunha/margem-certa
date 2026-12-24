@@ -7,8 +7,8 @@ export function PrivacidadePage() {
       <Link to="/login">Voltar ao login</Link>
       <h1>Aviso de Privacidade</h1>
       <p>
-        Este aviso explica como o Precifica usa os dados das pessoas que acessam
-        a plataforma.
+        Este aviso explica como o Margem Certa usa os dados das pessoas que
+        acessam a plataforma.
       </p>
       <section>
         <h2>Dados coletados</h2>
